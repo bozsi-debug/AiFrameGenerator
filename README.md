@@ -1,38 +1,33 @@
 # AI Video Frame Generation
 
-The first development milestone is a portable Windows x64 player for local videos. It embeds MPV with Direct3D 11 and NVIDIA hardware decoding where supported. The interface shows live playback and GPU readings, offers audio and subtitle track selection, and remembers where playback stopped.
+Select an application window and run RIFE frame generation on it from the outside. Windows Graphics Capture provides the window image, DirectML runs inference on the NVIDIA GPU, and Direct3D presents the result in a click-through overlay. The source application continues to handle playback, sound, subtitles and input.
 
 ## Run
 
-1. Double-click `AIVideoFrameGeneration.exe` in the project root. `Start.bat` is the backup launcher.
-2. Click **Setup / Repair** if MPV is missing or damaged. A successful setup shows **MPV is ready.** The current project folder already contains the verified runtime.
-3. Click **Open video**. Use **Fit to screen** to preserve the original picture or **Fill / crop** to fill the video area while preserving proportions. Fill can crop subtitles that are part of the picture.
-4. Click **Fullscreen** or press **F11**. Move the pointer to the bottom of the screen to show the playback controls.
-5. Close the window with **X**. MPV saves the position on a normal close, and the launcher releases its Windows Job Object.
+1. Start playback in the browser or source application.
+2. Double-click `AIVideoFrameGeneration.exe` or `Start.bat`.
+3. Choose the **Source window** and click **Turn Frame Generation on**. Use **Refresh** if the window opened after the launcher.
+4. Press **Ctrl+Alt+I** or use the same button to stop the session. Closing the window also releases capture, the model and the overlay.
 
-`runtime/mpv` contains the downloaded runtime. `data/positions` and `data/shaders` hold playback positions and MPV shader cache. Keep `assets/fonts` alongside the launcher for the bundled typeface. Playback works offline once MPV is present.
+The current build supports Windows 11 24H2 or newer and a supported NVIDIA DirectX 12 adapter. It preserves the captured window's aspect ratio and uses 2× as the requested multiplier. It chooses the closest evenly paced output for the display. For example, on a 200 Hz screen it spaces a 50 FPS output four refreshes apart.
 
-Setup uses the Windows copies of `curl.exe` and `tar.exe`. It verifies the pinned archive with SHA-256, extracts into a staging directory and then replaces the runtime. It can repair the project on a different Windows 11 x64 machine with a writable project folder, internet access and the built-in .NET Framework. Setup launches only the required tools and skips the bundled Windows registration scripts.
+**Source FPS** is estimated from accepted visual updates. **Generated FPS** counts interpolated frames rendered by RIFE. **Actual FPS** reflects the overlay presenter. The status panel also reports the inference time, scheduled video delay, scene cuts and board-wide NVML readings. The original sound stays on the source application's timeline, so it can lead the overlay by the scheduled video delay. Protected video and exclusive fullscreen surfaces may be unavailable to Windows capture.
 
-## Monitor
-
-- **Source FPS** is the format-reported rate from MPV. Variable-rate material can have a different instantaneous cadence.
-- **Filter output FPS** is MPV's estimate based on recent frame timestamps. **Frame interval** is the reciprocal of that rate. Both describe the video processing cadence.
-- **Dropped frames** sums MPV's video output and decoder counters when available. **A/V sync** is MPV's latest reported audio/video timestamp difference, in milliseconds.
-- NVML supplies board-wide readings for GPU usage, temperature and VRAM. A dash indicates missing data.
-
-See the [Windows verification and remaining work](docs/checkpoint-01.md) and [component sources and licenses](docs/components.md).
+See the [component sources and build preparation](docs/components.md) and [browser test results](docs/window-capture.md).
 
 ## Build and test
 
-Run the build from the project root. It uses the x64 .NET Framework compiler included with Windows.
+Keep the generated `runtime/FrameGeneration` directory alongside the launcher. Settings live in `data/capture`. The shipped runtime is self-contained.
+
+After preparing the pinned SDK and models, run the build from the project root.
 
 ```powershell
-powershell.exe -NoProfile -File tools/Build.ps1
+pwsh -NoProfile -File tools/Build.ps1
 ```
 
-The smoke test needs a signed-in Windows desktop and a local FFmpeg executable. It creates a synthetic 1080p24 clip in `.work`, opens the built launcher and inspects MPV IPC and desktop controls. The optional switch also exercises the live Setup / Repair download.
+The browser smoke test uses a separate Chrome test profile under `.work` and generates its own 1080p video using FFmpeg.
 
 ```powershell
-powershell.exe -NoProfile -File tools/Test-Player.ps1 -Ffmpeg C:/tools/ffmpeg.exe -Repair
+pwsh -NoProfile -File tools/Test-BrowserCapture.ps1 -Ffmpeg K:/VideoAiFrameGeneration/.work/ffmpeg.exe
+pwsh -NoProfile -File tools/Test-BrowserCapture.ps1 -Ffmpeg K:/VideoAiFrameGeneration/.work/ffmpeg.exe -Fullscreen -ForceLauncher
 ```

@@ -22,9 +22,9 @@ namespace AIVideoFrameGeneration
             catch (EntryPointNotFoundException) { }
         }
 
-        public string Usage { get; private set; }
-        public string Temperature { get; private set; }
-        public string Memory { get; private set; }
+        public string Usage { get; private set; } = "—";
+        public string Temperature { get; private set; } = "—";
+        public string Memory { get; private set; } = "—";
 
         public void Refresh()
         {

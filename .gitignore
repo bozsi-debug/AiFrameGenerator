@@ -2,3 +2,7 @@
 /data/
 /runtime/
 /.work/
+/engine/artifacts/
+/engine/models/
+**/bin/
+**/obj/
