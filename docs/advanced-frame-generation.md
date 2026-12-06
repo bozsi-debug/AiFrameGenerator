@@ -25,6 +25,7 @@ Fullscreen DirectML at 50 FPS ran for 130 seconds earlier the same day with a me
 ## Other checks
 
 - **Engine change during playback.** With an empty cache, playback ran on DirectML at mostly 47–50 FPS while TensorRT compiled, then changed over without a break.
+- **Scene cuts.** A screen recording of a dark film in Comet showed the original detector missing all 11 cuts checked in 63 seconds, so RIFE blended unrelated scenes. The replacement ignores black bars and compares structure by correlation. On that recording it finds all 11 cuts with no false alarm. In a live 192 FPS run on a clip made from the same scenes it counted the expected 12 cuts in 18 seconds. The duplicate filter now starts over at a cut, so a calm scene after a busy one no longer pauses the overlay.
 - **Crop.** 2.39:1 and automatic black-bar removal filled the 3440 × 1440 screen in screenshots. Captions inside a bar keep that bar visible. Detection then waits 8 seconds before zooming again.
 - **Audio and picture.** Tone and flash markers, measured with DirectML, showed the picture moving about 46 ms later relative to the sound (medians of 4 and 5 markers). The scheduled delay with TensorRT is similar. The marker test was not repeated.
 - **Cleanup.** The capture process ended within 0.9 seconds of closing the window, also during compilation, and no process of the application remained.
@@ -32,6 +33,6 @@ Fullscreen DirectML at 50 FPS ran for 130 seconds earlier the same day with a me
 
 ## Limits
 
-- Playback in Comet with Jellyfin was not tested. Both tests and Comet use the Chromium engine.
+- Tests ran in Chrome. The user confirmed playback in Comet before the scene cut fix, at 192 FPS with TensorRT. The fix itself has not been seen in Comet yet.
 - Only the RTX 2080 SUPER was available. Other NVIDIA generations, AMD and Intel cards are supported by design and untested.
 - AI upscaling reported itself unavailable in its test because the driver returned an unchanged picture. RTX Video Super Resolution may need to be enabled in the NVIDIA app. Pictures above about 2560 × 1440 pixels in total, including 3440 × 1440 fullscreen, are outside its supported range.

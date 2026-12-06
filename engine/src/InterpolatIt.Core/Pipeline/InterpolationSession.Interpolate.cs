@@ -12,9 +12,6 @@ public sealed partial class InterpolationSession
     /// <summary>An off-grid frame that changes less of the picture than this is a UI blip, not content.</summary>
     private const float MinorChange = 0.02f;
 
-    /// <summary>Structural similarity below this between two consecutive frames is a scene cut (Practical-RIFE's rule).</summary>
-    private const float CutSsim = 0.2f;
-
     /// <summary>Accepted frames after which a source that has not locked is treated as free-running. Well beyond
     /// the eleven frames a steady source needs to lock: starting free and locking a moment later costs two
     /// restarts of the timeline (and, the first time, preparing a second network).</summary>
@@ -339,7 +336,13 @@ public sealed partial class InterpolationSession
                         accepted++;
                         flushed = false;
                         lastAcceptedAt = Qpc.Now;
-                        if (fs.HasPrevious)
+                        bool cut = analyzer.AcceptAndCheckCut() && Options.DetectSceneChanges;
+                        if (cut)
+                        {
+                            stats.CountCut();
+                            changes.Clear();                        // how much moved in the old scene says nothing about the new one
+                        }
+                        else if (fs.HasPrevious)
                         {
                             changes.Add(fs.StrongFraction);
                             stats.StrongChange = 0.95 * stats.StrongChange + 0.05 * fs.StrongFraction;
@@ -352,8 +355,6 @@ public sealed partial class InterpolationSession
                                   $"changed {fs.ChangedFraction:P1} strongly {fs.StrongFraction:P1}, accepted {accepted}");
                             lastAcceptedTime = time;
                         }
-                        bool cut = Options.DetectSceneChanges && fs.HasPrevious && fs.Ssim < CutSsim;
-                        if (cut) stats.CountCut();
                         upscaler.Process(stored);
 
                         bool locked = stamp.Mode == CadenceMode.Locked;

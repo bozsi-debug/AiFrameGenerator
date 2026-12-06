@@ -56,7 +56,8 @@ public sealed unsafe class FrameAnalyzer : IDisposable
     private readonly ID3D11ShaderResourceView?[] _planeSrv = new ID3D11ShaderResourceView?[2];
     private readonly ID3D11UnorderedAccessView?[] _planeUav = new ID3D11UnorderedAccessView?[2];
     private ID3D11Texture2D? _staging;
-    private float[] _lumaCur = [], _lumaPrev = [];
+    private float[] _lumaCur = [], _lumaPrev = [], _lumaAccepted = [];
+    private bool _hasAccepted;
     private int _current;
     private bool _hasPrevious;
 
@@ -102,11 +103,24 @@ public sealed unsafe class FrameAnalyzer : IDisposable
 
         _lumaCur = new float[TilesX * TilesY];
         _lumaPrev = new float[TilesX * TilesY];
-        _hasPrevious = false;
+        _lumaAccepted = new float[TilesX * TilesY];
+        _hasPrevious = _hasAccepted = false;
     }
 
     /// <summary>Forget the previous frame (after a pause, a seek or a source change).</summary>
-    public void Reset() => _hasPrevious = false;
+    public void Reset() => _hasPrevious = _hasAccepted = false;
+
+    /// <summary>
+    /// Notes that the frame analysed last is used, and returns whether a scene cut separates it from the frame used
+    /// before it. Frames that were analysed and then dropped in between do not hide a cut.
+    /// </summary>
+    public bool AcceptAndCheckCut()
+    {
+        bool cut = _hasAccepted && InterpolatIt.Timing.SceneCutDetector.IsCut(_lumaAccepted, _lumaCur, TilesX, TilesY);
+        _lumaCur.CopyTo(_lumaAccepted, 0);
+        _hasAccepted = true;
+        return cut;
+    }
 
     /// <summary>
     /// Runs the pass on <paramref name="source"/> and blocks until the result is read back.

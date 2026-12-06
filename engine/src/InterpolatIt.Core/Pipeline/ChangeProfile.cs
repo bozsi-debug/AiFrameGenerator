@@ -24,8 +24,9 @@ internal sealed class ChangeProfile
     private const int HistorySize = 16, MinHistory = 8;
 
     /// <summary>After this many minor frames in a row the source itself has changed (the action scene became a
-    /// menu): forget what was usual and start learning again.</summary>
-    private const int MinorRunLimit = 32;
+    /// menu, an actor stands still): forget what was usual and start learning again. Repeated pictures come in
+    /// runs of up to four. A longer run would let the overlay step aside in a calm film scene, which is a jump.</summary>
+    private const int MinorRunLimit = 6;
 
     private readonly float[] _history = new float[HistorySize];
     private readonly float[] _sorted = new float[HistorySize];
