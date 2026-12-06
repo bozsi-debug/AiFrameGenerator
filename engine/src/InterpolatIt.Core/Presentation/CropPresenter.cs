@@ -47,7 +47,8 @@ internal sealed unsafe class CropPresenter : IDisposable
         _mode = mode;
         var vertex = ShaderLibrary.Compile("Fullscreen.hlsl", "main", "vs_5_0");
         var pixel = ShaderLibrary.Compile("PresentCrop.hlsl", "main", "ps_5_0");
-        _probe = removeBlackBars ? new BlackBarProbe(gpu) : null;
+        // A chosen aspect applies to the film. On a wide display the window has side bars around it that must be found first.
+        _probe = removeBlackBars || mode != AspectCropMode.Off ? new BlackBarProbe(gpu) : null;
         _vertex = gpu.Device.CreateVertexShader(vertex);
         _pixel = gpu.Device.CreatePixelShader(pixel);
         _linearClamp = gpu.Device.CreateSamplerState(SamplerDescription.LinearClamp);

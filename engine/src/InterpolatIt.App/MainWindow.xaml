@@ -1,8 +1,10 @@
 <Window x:Class="InterpolatIt.App.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="AI Video Frame Generation" Width="610" SizeToContent="Height" ResizeMode="CanMinimize"
+        Title="AI Video Frame Generation" Width="720" SizeToContent="Height"
+        MaxHeight="{x:Static SystemParameters.MaximizedPrimaryScreenHeight}" ResizeMode="CanMinimize"
         Background="#14191A" Foreground="#E7EFE9" WindowStartupLocation="CenterScreen">
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
     <StackPanel Margin="24">
         <TextBlock Text="AI Video Frame Generation" FontSize="26" FontWeight="SemiBold"/>
         <TextBlock Text="Source window" Margin="0,22,0,6" FontWeight="SemiBold"/>
@@ -12,7 +14,28 @@
                       HorizontalAlignment="Stretch" DropDownOpened="WindowList_DropDownOpened"/>
         </DockPanel>
 
-        <UniformGrid x:Name="OptionsGrid" Columns="2" Margin="0,18,0,0">
+        <UniformGrid x:Name="HardwareGrid" Columns="2" Margin="0,18,0,0">
+            <StackPanel Margin="0,0,8,0">
+                <TextBlock Text="Graphics card" FontWeight="SemiBold" Margin="0,0,0,6"/>
+                <ComboBox x:Name="GpuList" AutomationProperties.Name="Graphics card" DisplayMemberPath="Label"
+                          SelectionChanged="Gpu_Changed"/>
+            </StackPanel>
+            <StackPanel Margin="8,0,0,0">
+                <TextBlock Text="AI engine" FontWeight="SemiBold" Margin="0,0,0,6"/>
+                <ComboBox x:Name="EngineList" AutomationProperties.Name="AI engine" SelectedIndex="0"
+                          SelectionChanged="Gpu_Changed">
+                    <ComboBoxItem Content="Automatic" Tag="auto"/>
+                    <ComboBoxItem Content="TensorRT (NVIDIA)" Tag="tensorrt"/>
+                    <ComboBoxItem Content="DirectML (any graphics card)" Tag="dml"/>
+                </ComboBox>
+            </StackPanel>
+        </UniformGrid>
+        <StackPanel x:Name="InstallPanel" Margin="0,10,0,0" Visibility="Collapsed">
+            <Button x:Name="InstallButton" HorizontalAlignment="Stretch" Click="Install_Click"
+                    ToolTip="Downloads TensorRT from NVIDIA into this application's folder. NVIDIA's license applies and is saved next to it."/>
+            <TextBlock x:Name="InstallText" TextWrapping="Wrap" Foreground="#A5B6AD" Margin="0,6,0,0"/>
+        </StackPanel>
+        <UniformGrid x:Name="OptionsGrid" Columns="2" Margin="0,14,0,0">
             <StackPanel Margin="0,0,8,12">
                 <TextBlock Text="Output cadence" FontWeight="SemiBold" Margin="0,0,0,6"/>
                 <ComboBox x:Name="TargetList" AutomationProperties.Name="Output cadence"
@@ -50,6 +73,7 @@
             <StackPanel Margin="0,0,8,0">
                 <TextBlock Text="Fullscreen crop" FontWeight="SemiBold" Margin="0,0,0,6"/>
                 <ComboBox x:Name="AspectList" AutomationProperties.Name="Fullscreen crop" SelectedIndex="0"
+                          ToolTip="Zooms the film to fill a wide screen. The top and bottom of the picture, including subtitles there, can be cut off."
                           SelectionChanged="Option_Changed">
                     <ComboBoxItem Content="Original" Tag="Off"/>
                     <ComboBoxItem Content="21:9" Tag="Ultrawide21By9"/>
@@ -105,4 +129,5 @@
             </StackPanel>
         </Border>
     </StackPanel>
+    </ScrollViewer>
 </Window>

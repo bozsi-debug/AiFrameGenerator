@@ -6,3 +6,4 @@
 /engine/models/
 **/bin/
 **/obj/
+/dist/

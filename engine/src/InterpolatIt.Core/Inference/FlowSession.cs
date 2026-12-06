@@ -39,7 +39,7 @@ public sealed class FlowSessionOptions
 /// which is the upload — once per captured frame, however many timesteps are run on the pair.
 /// </para>
 /// </summary>
-public sealed unsafe class FlowSession : IDisposable
+public sealed unsafe class FlowSession : IFlowEstimator
 {
     private readonly InferenceSession _session;
     private readonly OrtIoBinding _binding;
@@ -49,6 +49,7 @@ public sealed unsafe class FlowSession : IDisposable
     private bool _newFrameIsB = true;
 
     public InferenceBackend Backend { get; }
+    public string BackendName => Backend.DisplayName;
     public ModelInfo Model { get; }
     public int Width { get; }
     public int Height { get; }
@@ -64,6 +65,8 @@ public sealed unsafe class FlowSession : IDisposable
     /// before the previous one, so only write here once all runs on the current pair have finished.
     /// </summary>
     public nint NewFrameInput => _newFrameIsB ? _imageB.Pointer : _imageA.Pointer;
+
+    public nint LatestFrame => _newFrameIsB ? _imageA.Pointer : _imageB.Pointer;
 
     /// <summary>4 x H x W fp16: flow t->0 (x, y) and t->1 (x, y) in inference pixels.</summary>
     public nint Flow => _flow.Pointer;

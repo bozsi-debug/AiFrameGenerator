@@ -12,16 +12,28 @@ namespace AIVideoFrameGeneration
 
         public GpuTelemetry()
         {
-            try
-            {
-                initialized = nvmlInit_v2() == 0;
-                if (initialized && nvmlDeviceGetHandleByIndex_v2(0, out device) != 0)
-                    device = IntPtr.Zero;
-            }
+            try { initialized = nvmlInit_v2() == 0; }
             catch (DllNotFoundException) { }
             catch (EntryPointNotFoundException) { }
         }
 
+        // Readings come from the NVIDIA driver. Other cards have none.
+        public void Select(uint vendorId, uint deviceId)
+        {
+            device = IntPtr.Zero;
+            uint count;
+            if (!initialized || vendorId != 0x10DE || nvmlDeviceGetCount_v2(out count) != 0) return;
+            for (uint i = 0; i < count && device == IntPtr.Zero; i++)
+            {
+                IntPtr candidate;
+                PciInfo pci;
+                if (nvmlDeviceGetHandleByIndex_v2(i, out candidate) == 0 && nvmlDeviceGetPciInfo_v3(candidate, out pci) == 0 &&
+                    pci.DeviceAndVendor == (deviceId << 16 | vendorId))
+                    device = candidate;
+            }
+        }
+
+        public bool Available { get { return device != IntPtr.Zero; } }
         public string Usage { get; private set; } = "—";
         public string Temperature { get; private set; } = "—";
         public string Memory { get; private set; } = "—";
@@ -49,6 +61,8 @@ namespace AIVideoFrameGeneration
 
         [StructLayout(LayoutKind.Sequential)]
         private struct Utilization { public uint Gpu, Memory; }
+        [StructLayout(LayoutKind.Explicit, Size = 68)]
+        private struct PciInfo { [FieldOffset(28)] public uint DeviceAndVendor; }
         [StructLayout(LayoutKind.Sequential)]
         private struct MemoryInfo { public ulong Total, Free, Used; }
 
@@ -56,6 +70,10 @@ namespace AIVideoFrameGeneration
         private static extern int nvmlInit_v2();
         [DllImport("nvml.dll", CallingConvention = CallingConvention.Cdecl)]
         private static extern int nvmlShutdown();
+        [DllImport("nvml.dll", CallingConvention = CallingConvention.Cdecl)]
+        private static extern int nvmlDeviceGetCount_v2(out uint count);
+        [DllImport("nvml.dll", CallingConvention = CallingConvention.Cdecl)]
+        private static extern int nvmlDeviceGetPciInfo_v3(IntPtr device, out PciInfo info);
         [DllImport("nvml.dll", CallingConvention = CallingConvention.Cdecl)]
         private static extern int nvmlDeviceGetHandleByIndex_v2(uint index, out IntPtr device);
         [DllImport("nvml.dll", CallingConvention = CallingConvention.Cdecl)]

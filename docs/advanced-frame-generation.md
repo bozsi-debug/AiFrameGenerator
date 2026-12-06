@@ -1,32 +1,37 @@
 # Advanced Frame Generation results
 
-Measured on 2026-12-06 on Windows 11 Pro, RTX 2080 SUPER 8 GB (driver 621.47) and a 3440 × 1440, 200 Hz display. The source was a synthetic 1080p clip with a nominal 24 FPS rate in a separate Chrome test profile. GPU and VRAM figures are board-wide and include other running applications.
+Measured on 2026-12-06 on Windows 11 Pro, RTX 2080 SUPER 8 GB (driver 621.47) and a 3440 × 1440, 200 Hz display. The source was a synthetic 24 FPS 1080p clip in a separate Chrome test profile. GPU and VRAM figures are board-wide and include other running applications.
 
-## Measured
+## Fullscreen with TensorRT
 
-| Case | Duration | Displayed FPS | Inference | Scheduled delay | GPU | VRAM |
-|---|---|---|---|---|---|---|
-| Target 50, RIFE 4.6, Performance, mostly 3440 × 1440 fullscreen | 130 s | mean 49.9, minimum 48 | 5.9 ms | 60 ms | 33% | 3.7 GB |
-| Automatic 2×, RIFE 4.6, Automatic profile, 1606 × 933 window | about 4 s of output | 47.5–50 | 6.0–6.7 ms | 64–75 ms | 35–37% | 2.8 GB |
-| Target 120, RIFE 4.6, Automatic profile, 1606 × 933 window | about 4 s of output | 111–120 | 3.8–4.2 ms | 55–65 ms | 44–54% | 2.9 GB |
+RIFE 4.6, Automatic profile. Each case ran for about 10 seconds, and the figures are from the settled part of the run.
 
-The 130 second run recorded 11 late frames, 1 stale frame and no misses. The last seconds of that run were windowed.
+| Mode | Displayed FPS | Inference | Scheduled delay | GPU |
+|---|---|---|---|---|
+| 2× (target 50) | 50 | 3.0 ms | 55–65 ms | 20–25% |
+| 60 | 60 | 3.1 ms | 60 ms | 23% |
+| 3× (target 66.7) | 64 | 2.6 ms | 55–60 ms | 22% |
+| 96 | 94 | 2.6 ms | 55 ms | 31% |
+| 4× (target 100) | 96–100 | 2.6 ms | 54–60 ms | 30–35% |
+| 120 | 119–121 | 2.5 ms | 55 ms | 33–40% |
+| 144 | 143–145 | 2.4 ms | 55–60 ms | 36–42% |
+| 192 | 191–192 | 2.4 ms | 55 ms | 50% |
+| 200 | 199–200 | 2.4 ms | 59 ms | 50–55% |
 
-**Audio and picture.** Synchronized tone and flash markers put the picture 18.0 ms ahead of the sound without the overlay and 27.6 ms behind it with the overlay (medians of 4 and 5 markers), a shift of about 46 ms. Individual overlay readings ranged from −35.8 to +47.6 ms. The clip included speech and captions.
+VRAM use was 3.2–4.0 GB. Fixed targets 48, 72 and 100 have no run of their own. They lie between measured loads, and their scheduling has unit tests.
 
-**Cleanup.** Closing the window and killing the launcher both ended the capture worker, and the test browser kept running. All 110 timing unit tests pass.
+Fullscreen DirectML at 50 FPS ran for 130 seconds earlier the same day with a mean of 49.9 FPS, a minimum of 48, 5.9 ms inference and 33% GPU load. That is the longest run. The 30 minute stability test was dropped because the PC was in use.
 
-## Implemented without a live measurement
+## Other checks
 
-- Fixed targets other than 50 and 120, and the 3× and 4× multipliers. Scheduling has unit tests. The interface marks every target above 60 as experimental because none has a fullscreen measurement.
-- Balanced and Quality profiles in this build, and RIFE 4.25 in this build. An [earlier build](window-capture.md) measured RIFE 4.25 at 25 to 50 FPS in a window.
-- Fullscreen crop and automatic black-bar removal on live video.
-- Playback in Comet and Jellyfin. Tests used Chrome with a local file.
+- **Engine change during playback.** With an empty cache, playback ran on DirectML at mostly 47–50 FPS while TensorRT compiled, then changed over without a break.
+- **Crop.** 2.39:1 and automatic black-bar removal filled the 3440 × 1440 screen in screenshots. Captions inside a bar keep that bar visible. Detection then waits 8 seconds before zooming again.
+- **Audio and picture.** Tone and flash markers, measured with DirectML, showed the picture moving about 46 ms later relative to the sound (medians of 4 and 5 markers). The scheduled delay with TensorRT is similar. The marker test was not repeated.
+- **Cleanup.** The capture process ended within 0.9 seconds of closing the window, also during compilation, and no process of the application remained.
+- **TensorRT download.** The files were fetched from NVIDIA's server and matched their pinned hashes.
 
-The planned 30 minute stability test was cancelled because the PC was in use. The longest run is the one above.
+## Limits
 
-## Unavailable or undecided
-
-- **AI upscaling** reported itself unavailable in its only test, at 1606 × 933. The driver accepted the request and returned an unchanged picture. RTX Video Super Resolution may need to be enabled in the NVIDIA app. The supported input limit is about 2560 × 1440 pixels in total, so a 3440 × 1440 fullscreen capture is outside it.
-- **TensorRT** has no timing result. See [the benchmark status](tensorrt-benchmark.md). DirectML remains the backend.
-- **Multipliers above 4×** have no separate option. A fixed target can exceed 4× of the source rate.
+- Playback in Comet with Jellyfin was not tested. Both tests and Comet use the Chromium engine.
+- Only the RTX 2080 SUPER was available. Other NVIDIA generations, AMD and Intel cards are supported by design and untested.
+- AI upscaling reported itself unavailable in its test because the driver returned an unchanged picture. RTX Video Super Resolution may need to be enabled in the NVIDIA app. Pictures above about 2560 × 1440 pixels in total, including 3440 × 1440 fullscreen, are outside its supported range.

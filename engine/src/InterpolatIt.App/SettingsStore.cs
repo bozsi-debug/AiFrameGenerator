@@ -5,6 +5,9 @@ namespace InterpolatIt.App;
 
 internal sealed class Settings
 {
+    /// <summary>Vendor and device id of the chosen graphics card, or null for automatic.</summary>
+    public string? Gpu { get; set; }
+    public string Engine { get; set; } = "auto";
     public string Model { get; set; } = "rife-v4.6";
     public string Profile { get; set; } = "auto";
     public int Factor { get; set; } = 2;
@@ -21,6 +24,9 @@ internal static class SettingsStore
 {
     public static string DataDirectory { get; } = Path.Combine(
         Environment.GetEnvironmentVariable("AVFG_PROJECT_ROOT") ?? AppContext.BaseDirectory, "data", "capture");
+
+    public static string TensorRtDirectory { get; } = Path.Combine(
+        Path.GetDirectoryName(DataDirectory)!, "tensorrt", InterpolatIt.Core.Inference.TensorRtInstallation.Version);
 
     private static string SettingsPath => Path.Combine(DataDirectory, "settings.json");
 

@@ -7,10 +7,12 @@
 | Windows ML and DirectML | [Microsoft.Windows.AI.MachineLearning 2.5.96](https://www.nuget.org/packages/Microsoft.Windows.AI.MachineLearning/2.5.96) | Microsoft Windows ML Runtime license. The pinned Windows ML package contains the local DirectML provider and ONNX Runtime. |
 | D3D11 and DXGI bindings | [Vortice.Windows](https://github.com/amerkoleci/Vortice.Windows) | MIT. Uses the pinned Vortice 3.8.3 packages and their NuGet dependencies. |
 | .NET SDK, runtime and WPF | [Microsoft .NET 10 release metadata](https://dotnetcli.blob.core.windows.net/dotnet/release-metadata/10.0/releases.json) | Uses the .NET 10.0.404 SDK ZIP and self-contained .NET 10 runtime. MIT. |
+| TensorRT 10.14.1.48 | [NVIDIA package index](https://pypi.nvidia.com/tensorrt-cu12-libs/), NVIDIA license saved as `LICENSE.txt` next to the libraries | Optional. Downloaded by the user into `data/tensorrt`, checked against pinned SHA-256 values in `TensorRtInstallation.cs`. NVIDIA's license does not cover passing on the compiler libraries, so the portable ZIP excludes them. |
+| TensorRT interface layout | [NVIDIA/TensorRT v10.14 headers](https://github.com/NVIDIA/TensorRT/tree/v10.14/include), Apache-2.0 | Reference for the calls in `TensorRtApi.cs`. They are valid for this version only. |
 | NVML | [NVIDIA Management Library](https://developer.nvidia.com/management-library-nvml) | Reads the installed NVIDIA driver's board telemetry. |
 | Inno Unpacker | [Portable console package ui_2_2_14](https://github.com/jrathlev/InnoUnpacker-Windows-GUI/releases/tag/ui_2_2_14) | Unpacks the models from the v1.1.1 release. Build preparation only. |
 
-The application requests DirectML on the NVIDIA adapter used for capture and presentation. The build targets the RTX 2080 SUPER, compute capability 7.5. DirectML runs locally through DirectX 12. The production route skips Windows ML catalog acquisition of vendor providers.
+The application runs TensorRT or DirectML on the adapter used for capture and presentation. The test card is an RTX 2080 SUPER, compute capability 7.5. NVIDIA documents its separate "TensorRT for RTX" provider for RTX 30 and newer, so the application uses standard TensorRT. The production route skips Windows ML catalog acquisition of vendor providers.
 
 ## Prepare a fresh checkout
 

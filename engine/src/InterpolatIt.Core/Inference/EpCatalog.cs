@@ -9,6 +9,10 @@ public enum BackendKind { Cpu, DirectML, NvTensorRtRtx, AmdGpu, OpenVino, Other 
 public sealed record InferenceBackend(BackendKind Kind, string EpName, string DeviceName, uint VendorId, uint DeviceId,
     OrtEpDevice Device)
 {
+    /// <summary>The Direct3D adapter this device is, when the provider reports it.</summary>
+    public long? AdapterLuid => Device.HardwareDevice.Metadata.Entries.TryGetValue("LUID", out string? text)
+        && long.TryParse(text, System.Globalization.CultureInfo.InvariantCulture, out long luid) ? luid : null;
+
     public bool IsGpu => Device.HardwareDevice.Type == OrtHardwareDeviceType.GPU;
 
     /// <summary>GPU backends run the fp16 network; the CPU runs fp32 (same fp16 tensors at the boundary).</summary>

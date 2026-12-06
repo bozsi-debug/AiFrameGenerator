@@ -19,6 +19,8 @@
          Directory.Build.props) every two-way binding in a control template throws "Cannot find non-neutral
          culture related to 'en-us'" - opening a ComboBox was enough. -->
     <InvariantGlobalization>false</InvariantGlobalization>
+    <!-- The interface is English only. -->
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
   </PropertyGroup>
 
   <ItemGroup>
@@ -36,7 +38,7 @@
   <ItemGroup>
     <Content Include="..\..\models\manifest.json" Link="models\manifest.json" CopyToOutputDirectory="PreserveNewest"
              Condition="Exists('..\..\models\manifest.json')" />
-    <Content Include="..\..\models\*.onnx" LinkBase="models" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\models\*-fp16.onnx" LinkBase="models" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

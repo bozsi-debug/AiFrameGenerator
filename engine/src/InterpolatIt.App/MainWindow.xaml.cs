@@ -6,6 +6,8 @@ using System.Windows.Controls;
 using System.Windows.Threading;
 using AIVideoFrameGeneration;
 using InterpolatIt.Core.Capture;
+using InterpolatIt.Core.Gpu;
+using InterpolatIt.Core.Inference;
 using InterpolatIt.Core.Pipeline;
 using InterpolatIt.Core.Presentation;
 using InterpolatIt.Timing;
@@ -19,10 +21,14 @@ public partial class MainWindow : Window
         public string Label => string.IsNullOrEmpty(Info.ProcessName) ? Info.Title : $"{Info.Title} ({Info.ProcessName})";
     }
 
+    private sealed record GpuChoice(GpuInfo? Info, bool Automatic)
+    {
+        public string Label => Info is null ? "No graphics card found" : Automatic ? $"Automatic ({Info.Name.Replace("NVIDIA ", "")})" : Info.Name;
+    }
+
     private sealed record CadenceChoice(int? Fps)
     {
-        // Rates above 60 FPS have no fullscreen measurement on the target GPU yet. See docs/advanced-frame-generation.md.
-        public string Label => Fps is int value ? value > 60 ? $"{value} FPS (experimental)" : $"{value} FPS" : "Automatic multiplier";
+        public string Label => Fps is int value ? $"{value} FPS" : "Automatic multiplier";
     }
 
     private readonly StartupOptions _startup = App.Options;
@@ -39,6 +45,8 @@ public partial class MainWindow : Window
     private bool _allowClose;
     private int _sessionNumber;
     private nint _activeWindow;
+    private CancellationTokenSource? _install;
+    private int? _tensorRtCapability;
 
     public MainWindow()
     {
@@ -57,6 +65,13 @@ public partial class MainWindow : Window
         SceneSwitch.IsChecked = _settings.SceneChanges;
         DuplicateSwitch.IsChecked = _settings.FilterDuplicates;
         BlackBarsSwitch.IsChecked = _settings.RemoveBlackBars || _startup.RemoveBlackBars;
+        // Automatic is the fastest card: Windows lists the high-performance adapter first.
+        var cards = GpuDevice.List();
+        var gpus = new[] { new GpuChoice(cards.FirstOrDefault(), true) }.Concat(cards.Select(card => new GpuChoice(card, false))).ToArray();
+        GpuList.ItemsSource = gpus;
+        GpuList.SelectedItem = gpus.FirstOrDefault(choice => !choice.Automatic && choice.Info!.Id == _settings.Gpu) ?? gpus[0];
+        SelectTag(EngineList, _startup.Engine ?? _settings.Engine);
+        ApplyHardware();
         RefreshWindows();
         _timer = new DispatcherTimer(TimeSpan.FromMilliseconds(350), DispatcherPriority.Background,
             (_, _) => RefreshStatus(), Dispatcher);
@@ -116,9 +131,68 @@ public partial class MainWindow : Window
         _transition = RestartEffectsAsync(_activeWindow);
     }
 
+    private GpuInfo? SelectedGpu => (GpuList.SelectedItem as GpuChoice)?.Info;
+    private bool TensorRtReady => _tensorRtCapability is int capability && TensorRtInstallation.IsInstalled(SettingsStore.TensorRtDirectory, capability);
+    private bool UseTensorRt => SelectedTag(EngineList) != "dml" && TensorRtReady;
+
+    private void Gpu_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (!_ready) return;
+        ApplyHardware();
+        SaveSettings();
+    }
+
+    /// <summary>Fits the choices to what the selected card can do.</summary>
+    private void ApplyHardware()
+    {
+        var gpu = SelectedGpu;
+        _gpu.Select(gpu?.VendorId ?? 0, gpu?.DeviceId ?? 0);
+        _tensorRtCapability = gpu is { IsNvidia: true } ? TensorRtInstallation.SupportedCapability(gpu.Luid) : null;
+        UpscaleSwitch.IsEnabled = gpu is { IsNvidia: true };
+        if (!UpscaleSwitch.IsEnabled) UpscaleSwitch.IsChecked = false;
+
+        string engine = SelectedTag(EngineList);
+        bool offer = engine != "dml" && _tensorRtCapability is not null && !TensorRtReady;
+        InstallButton.Visibility = offer ? Visibility.Visible : Visibility.Collapsed;
+        if (offer && _install is null)
+        {
+            InstallButton.Content = $"Download TensorRT from NVIDIA ({TensorRtInstallation.DownloadBytes(_tensorRtCapability!.Value) / 1_000_000} MB)";
+            InstallText.Text = "TensorRT runs the AI about twice as fast. DirectML is used until it is installed.";
+        }
+        else if (!offer)
+            InstallText.Text = engine == "tensorrt" && _tensorRtCapability is null
+                ? "This graphics card does not support TensorRT. DirectML is used." : "";
+        InstallPanel.Visibility = InstallText.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private async void Install_Click(object sender, RoutedEventArgs e)
+    {
+        if (_install is not null) { _install.Cancel(); return; }
+        if (_tensorRtCapability is not int capability) return;
+        using var cancel = _install = new CancellationTokenSource();
+        InstallButton.Content = "Cancel download";
+        string? problem = null;
+        try
+        {
+            var progress = new Progress<double>(share => { if (_install is not null) InstallText.Text = $"Downloading TensorRT, {share:P0}"; });
+            await TensorRtInstallation.InstallAsync(SettingsStore.TensorRtDirectory, capability, progress, cancel.Token);
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception error) when (error is IOException or System.Net.Http.HttpRequestException or InvalidDataException or UnauthorizedAccessException)
+        {
+            problem = "TensorRT could not be installed. " + error.Message;
+        }
+        _install = null;
+        if (_closing) return;
+        ApplyHardware();
+        if (problem is not null) InstallText.Text = problem;
+    }
+
     private void SaveSettings()
     {
         if (_startup.NoSettings) return;
+        _settings.Gpu = GpuList.SelectedItem is GpuChoice { Automatic: false, Info: { } card } ? card.Id : null;
+        _settings.Engine = SelectedTag(EngineList);
         _settings.Model = SelectedTag(ModelList);
         _settings.Profile = SelectedTag(ProfileList);
         _settings.Factor = SelectedFactor;
@@ -197,7 +271,9 @@ public partial class MainWindow : Window
             DetectSceneChanges = SceneSwitch.IsChecked == true,
             FilterDuplicates = DuplicateSwitch.IsChecked == true,
             BackendId = "dml",
-            RequireNvidia = true,
+            StrictGpu = true,
+            AdapterLuid = SelectedGpu?.Luid,
+            TensorRtDirectory = UseTensorRt ? SettingsStore.TensorRtDirectory : null,
             CacheDirectory = Path.Combine(SettingsStore.DataDirectory, "cache"),
             ModelId = SelectedTag(ModelList),
             AutomaticProfile = SelectedTag(ProfileList) == "auto",
@@ -219,7 +295,7 @@ public partial class MainWindow : Window
             _activeWindow = window;
             session.Stopped += reason => Dispatcher.BeginInvoke(() => SessionStopped(session, reason));
             if (!session.IsRunning) _ = Dispatcher.BeginInvoke(() => SessionStopped(session, session.StopReason ?? "Capture ended."));
-            Log($"start: {options.ModelId}, {options.BackendId}, x{options.Factor}, requested {options.ManualTargetFps?.ToString() ?? "auto"}, passthrough {options.Passthrough}, upscale {options.Upscale}");
+            Log($"start: {options.ModelId}, {(options.TensorRtDirectory is null ? options.BackendId : "tensorrt")}, x{options.Factor}, requested {options.ManualTargetFps?.ToString() ?? "auto"}, passthrough {options.Passthrough}, upscale {options.Upscale}");
         }
         catch (Exception error)
         {
@@ -259,7 +335,7 @@ public partial class MainWindow : Window
     private void SetControls(bool active, bool busy)
     {
         WindowList.IsEnabled = RefreshButton.IsEnabled = OptionsGrid.IsEnabled = !active && !busy;
-        PictureGrid.IsEnabled = FilterGrid.IsEnabled = !active && !busy;
+        PictureGrid.IsEnabled = FilterGrid.IsEnabled = HardwareGrid.IsEnabled = !active && !busy;
         FeatureGrid.IsEnabled = !busy;
         ToggleButton.IsEnabled = !busy;
         ToggleButton.Content = FrameGeneration ? (active ? "Turn Frame Generation off" : "Turn Frame Generation on")
@@ -278,7 +354,7 @@ public partial class MainWindow : Window
     {
         DateTime now = DateTime.UtcNow;
         _gpu.Refresh();
-        GpuText.Text = $"GPU {_gpu.Usage}  ·  {_gpu.Temperature}  ·  VRAM {_gpu.Memory}";
+        GpuText.Text = !_gpu.Available ? "Load and memory readings are available on NVIDIA cards only." : $"GPU {_gpu.Usage}  ·  {_gpu.Temperature}  ·  VRAM {_gpu.Memory}";
         if (_session is { } session)
         {
             EngineStats stats = session.Stats;
@@ -311,6 +387,8 @@ public partial class MainWindow : Window
                 + $"{displayRate}  ·  {Rate(stats.TargetFps)} FPS target{requested}{limited}{loadLimited}\n"
                 + $"{stats.SceneCuts} cuts  ·  {stats.Duplicates} duplicates  ·  {stats.LatePresents + stats.StaleDropped + stats.Misses} missed / dropped";
             EffectsText.Text = string.Join("\n", new[] {
+                stats.Preparation,
+                stats.TensorRtProblem is string trouble ? $"TensorRT is not used: {trouble}" : null,
                 stats.CropStatus,
                 session.Options.Upscale ? stats.Upscaling
                     ? $"RTX Video {stats.UpscaleInputWidth} × {stats.UpscaleInputHeight} → {stats.UpscaleWidth} × {stats.UpscaleHeight} internally"
@@ -345,6 +423,7 @@ public partial class MainWindow : Window
         e.Cancel = true;
         if (_closing) return;
         _closing = true;
+        _install?.Cancel();
         _timer.Stop();
         _hotkeys?.Dispose();
         await System.Windows.Threading.Dispatcher.Yield();

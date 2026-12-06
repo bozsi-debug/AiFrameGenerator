@@ -40,11 +40,13 @@ internal sealed class BlackBarDetection
     private const int MinimumObservations = 6;
     private const double ConfirmSeconds = 0.6;
     private const double ExpireSeconds = 0.4;
+    private const double ReturnSeconds = 8;
     private const int InsetTolerance = 2;
 
     private BarInsets _observed;
     private int _observations;
     private double _first, _last;
+    private double _confirm = ConfirmSeconds;
 
     public BarInsets Active { get; private set; }
 
@@ -85,6 +87,21 @@ internal sealed class BlackBarDetection
         return 0;
     }
 
+    /// <summary>Keeps the active bars while they are empty, also in a dark scene that shows no picture edge.</summary>
+    public bool Confirm(ReadOnlySpan<uint> rows, ReadOnlySpan<uint> columns, double time)
+    {
+        if (Active == default) return false;
+        if (rows[..Active.TopBottom].ContainsAnyExcept(0u) || rows[^Active.TopBottom..].ContainsAnyExcept(0u)
+            || columns[..Active.Sides].ContainsAnyExcept(0u) || columns[^Active.Sides..].ContainsAnyExcept(0u))
+        {
+            // Subtitles or player controls in a bar. Stay out for a while instead of zooming with every line of dialogue.
+            _confirm = ReturnSeconds;
+            return false;
+        }
+        _last = time;
+        return true;
+    }
+
     public void Observe(BarInsets bars, double time)
     {
         if (time - _last > ExpireSeconds || bars == default)
@@ -104,7 +121,7 @@ internal sealed class BlackBarDetection
         _observed = new BarInsets(Math.Min(_observed.Sides, bars.Sides), Math.Min(_observed.TopBottom, bars.TopBottom));
         _last = time;
         _observations++;
-        if (_observations >= MinimumObservations && time - _first >= ConfirmSeconds)
+        if (_observations >= MinimumObservations && time - _first >= _confirm)
             Active = _observed;
     }
 

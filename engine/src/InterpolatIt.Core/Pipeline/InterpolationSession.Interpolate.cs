@@ -58,7 +58,7 @@ public sealed partial class InterpolationSession
         var sessionOptions = new FlowSessionOptions
         {
             CacheDirectory = Options.CacheDirectory,
-            StrictGpu = Options.RequireNvidia,
+            StrictGpu = Options.StrictGpu,
         };
 
         using var capture = new WgcCapture(ctx.Gpu, Options.TargetWindow);
@@ -74,17 +74,23 @@ public sealed partial class InterpolationSession
         using var upscaler = new UpscalePipeline(ctx);
         var estimator = new CadenceEstimator(ctx.Clock.Period);
         var plan = new List<PlannedFrame>(16);
-        var sessions = new Dictionary<string, FlowSession>();      // per model, for the current inference size
-        FlowSession? flow = null;
+        var sessions = new Dictionary<string, IFlowEstimator>();      // per model, for the current inference size
+        IFlowEstimator? flow = null;
+        using TensorRtSupply? tensorRt = CreateTensorRt();
         NativeBuffer? tensor = null;
 
-        FlowSession SessionFor(ModelInfo m, int width, int height)
+        IFlowEstimator SessionFor(ModelInfo m, int width, int height)
         {
-            if (sessions.TryGetValue(m.Id, out FlowSession? existing)) return existing;
+            if (sessions.TryGetValue(m.Id, out IFlowEstimator? existing))
+            {
+                stats.Backend = existing.BackendName;
+                return existing;
+            }
             var previous = stats.State;
             stats.State = EngineState.Starting;
             stats.Message = $"preparing {m.Id} at {width}x{height}";
-            var created = FlowSession.Create(backend, m, width, height, sessionOptions);
+            var created = tensorRt?.TryLoad(m, width, height) ?? FlowSession.Create(backend, m, width, height, sessionOptions);
+            stats.Backend = created.BackendName;
             sessions[m.Id] = created;
             stats.Message = null;
             stats.State = previous == EngineState.Starting ? EngineState.Waiting : previous;
@@ -212,13 +218,19 @@ public sealed partial class InterpolationSession
                         stats.Arrived.Mark();
                         int w = frame!.ContentWidth, h = frame.ContentHeight;
                         double budgetTime = Qpc.Now;
+                        if (tensorRt?.IsCompiling == true)
+                        {
+                            // Compiling loads the GPU and DirectML is the slower engine: neither says what TensorRT can do.
+                            missedAtBudgetCheck = stats.Misses + stats.LatePresents;
+                            nextBudgetCheck = budgetTime + 4;
+                        }
                         if (Options.AutomaticProfile && configuredBudget == maxPixels &&
                             maxPixels > InferenceSizing.Tiers[0] && budgetTime >= nextBudgetCheck &&
                             stats.State == EngineState.Interpolating && stats.SourceFps > 0)
                         {
                             long missed = stats.Misses + stats.LatePresents;
                             double workPerSource = stats.InferenceMs * Math.Max(1, stats.TargetFps / stats.SourceFps - 1);
-                            if (missed - missedAtBudgetCheck >= 5 || workPerSource > 0.55 * 1000 / stats.SourceFps)
+                            if (missed - missedAtBudgetCheck >= Math.Max(5, 0.05 * 4 * stats.TargetFps) || workPerSource > 0.55 * 1000 / stats.SourceFps)
                             {
                                 maxPixels = InferenceSizing.Lower(maxPixels);
                                 discardBefore = budgetTime;
@@ -243,11 +255,14 @@ public sealed partial class InterpolationSession
                             enhanceSize = (0, 0);
                             untouchedId = -1;
                             stats.Enhancing = false;
-                            var (iw, ih) = InferenceSizing.For(w, h, maxPixels, chosen.Multiple);
+                            var (iw, ih) = tensorRt is null
+                                ? InferenceSizing.For(w, h, maxPixels, chosen.Multiple)
+                                : InferenceSizing.ForCompiled(w, h, maxPixels, chosen.Multiple);
                             if (iw != inferenceWidth || ih != inferenceHeight)
                             {
                                 // The networks are per inference size. Which one is needed shows once the
                                 // source's cadence is known, so nothing is built here.
+                                tensorRt?.Abandon();
                                 foreach (var old in sessions.Values) old.Dispose();
                                 sessions.Clear();
                                 flow = null;
@@ -387,11 +402,27 @@ public sealed partial class InterpolationSession
                             // That was a stall. A locked source re-locks within a few frames and must not be
                             // taken for a free one meanwhile (that would call for the other network);
                             // a free source simply carries on.
+                            // A compiled network loads so quickly that the waiting frames pass for fresh ones.
+                            discardBefore = Qpc.Now;
                             ResetTimeline();
                             if (locked) accepted = 0;
                             id++;
                             continue;
                         }
+                        if (tensorRt?.TakeReady(inferenceWidth, inferenceHeight) is var (readyModel, readySession))
+                        {
+                            // Seamless: the new network starts from the frame the old one saw last.
+                            if (readyModel == model)
+                            {
+                                readySession.SubmitFrame(flow.LatestFrame);
+                                flow = readySession;
+                                stats.Backend = readySession.BackendName;
+                                inferenceMs = 0;
+                            }
+                            if (sessions.Remove(readyModel.Id, out var replaced)) replaced.Dispose();
+                            sessions[readyModel.Id] = readySession;
+                        }
+                        if (flow is FlowSession) tensorRt?.Request(model, inferenceWidth, inferenceHeight);
                         flow.SubmitFrame(tensor.Pointer);           // this frame is now the newer one of the pair
                         if (!cadenceKnown) { id++; continue; }
 
@@ -487,6 +518,7 @@ public sealed partial class InterpolationSession
                             if (!ready)
                             {
                                 // Building it took seconds: what was planned is history. Start over.
+                                discardBefore = Qpc.Now;
                                 ResetTimeline();
                                 if (locked) accepted = 0;
                                 id++;
@@ -648,16 +680,30 @@ public sealed partial class InterpolationSession
         if (Options.TraceEvents) Console.Error.WriteLine($"[{Qpc.Now - _traceStart,8:F3}] {message}");
     }
 
+    private TensorRtSupply? CreateTensorRt()
+    {
+        if (Options.TensorRtDirectory is not string directory) return null;
+        var adapter = _ctx.Gpu.Adapter;
+        var backend = TensorRtBackend.TryCreate(directory, Options.CacheDirectory ?? Path.GetTempPath(),
+            GpuDevice.LuidToInt64(adapter.Luid), adapter.Description, out string? reason);
+        _ctx.Stats.TensorRtProblem = reason;
+        return backend is null ? null : new TensorRtSupply(backend, _ctx.Stats);
+    }
+
     private InferenceBackend ChooseBackend()
     {
         if (Options.BackendId is string requestedId)
         {
             var available = EpCatalog.GetBackends();
-            var match = available.FirstOrDefault(b => b.Id.Equals(requestedId, StringComparison.OrdinalIgnoreCase)
-                && (!Options.RequireNvidia || (b.IsGpu && b.VendorId == 0x10de && b.DeviceId == _ctx.Gpu.Adapter.DeviceId)));
+            // One card can be listed twice (a virtual display driver adds a second adapter with the same name).
+            var adapter = _ctx.Gpu.Adapter;
+            long luid = GpuDevice.LuidToInt64(adapter.Luid);
+            var candidates = available.Where(b => b.Id.Equals(requestedId, StringComparison.OrdinalIgnoreCase)).ToList();
+            var match = candidates.FirstOrDefault(b => !b.IsGpu || b.AdapterLuid == luid)
+                ?? candidates.FirstOrDefault(b => b.VendorId == adapter.VendorId && b.DeviceId == adapter.DeviceId);
             if (match is not null) return match;
             // DirectML ships with the runtime. An explicit request never downloads or falls back to another provider.
-            if (!requestedId.Equals("nv", StringComparison.OrdinalIgnoreCase) || Options.RequireNvidia)
+            if (!requestedId.Equals("nv", StringComparison.OrdinalIgnoreCase) || Options.StrictGpu)
                 throw new InvalidOperationException($"Backend '{requestedId}' is unavailable on the selected GPU. Found: {string.Join(", ", available)}.");
         }
         // Vendor providers come from the Windows ML catalog; getting one ready can mean a download on first use.

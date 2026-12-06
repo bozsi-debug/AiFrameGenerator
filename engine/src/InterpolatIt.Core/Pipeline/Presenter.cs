@@ -192,8 +192,8 @@ internal sealed class Presenter
                         ctx.DrawHud?.Invoke(chain);
                         chain.Present(ctx.SyncInterval);
                         presentId = chain.LastPresentCount;
-                        if (crop is not null && target.IsFullscreen && frame.Kind == PlannedKind.Real)
-                            crop.Sample(frame.Frame, frame.FrameA, tick);
+                        if (crop is not null && target.IsFullscreen)
+                            crop.Sample(frame.Frame, frame.Refresh, tick);      // also generated frames: real ones can be rare
                     }
                     if (crop is not null && !ctx.Overlay.IsCloaked) ctx.Stats.CropStatus = crop.Status;
                     // The recording takes the frame itself (without the fps readout), stamped with the refresh

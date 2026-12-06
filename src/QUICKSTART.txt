@@ -1,0 +1,19 @@
+AI Video Frame Generation
+
+Requirements
+  Windows 11 24H2 or newer and a DirectX 12 graphics card.
+  An NVIDIA card (GTX 16, RTX 20, 30, 40 or 50 series) is needed for TensorRT. AMD, Intel and other cards use DirectML.
+
+Start
+  1. Extract the whole ZIP file to a normal folder, for example on the desktop.
+  2. Double-click AIVideoFrameGeneration.exe. Windows may warn about an unknown publisher, because the program is not signed.
+  3. The graphics card is detected automatically. Another one can be chosen under "Graphics card".
+  4. On an NVIDIA card, click "Download TensorRT from NVIDIA" once. It comes directly from NVIDIA under NVIDIA's license
+     and makes the AI about twice as fast. Without it the program runs on DirectML.
+  5. Play a video, choose its window under "Source window" and click "Turn Frame Generation on".
+     Ctrl+Alt+I switches it on and off.
+
+The first time a model and picture size is used with TensorRT, it is compiled for the card in the background. This takes
+one or two minutes, and the video keeps playing on DirectML meanwhile.
+
+Closing the window stops everything. Nothing is installed in Windows. To remove the program, delete its folder.

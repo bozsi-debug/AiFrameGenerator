@@ -51,8 +51,11 @@ public sealed class WindowTracker
         {
             var m = info.Monitor;
             fills = bounds.Left <= m.Left && bounds.Top <= m.Top && bounds.Right >= m.Right && bounds.Bottom >= m.Bottom;
-            fullscreen = checkFullscreen && fills
-                && bounds.Left == m.Left && bounds.Top == m.Top && bounds.Right == m.Right && bounds.Bottom == m.Bottom
+            // Chromium browsers leave the last pixel row free in fullscreen (3440x1439 on a 3440x1440 display).
+            const int Slack = 2;
+            fullscreen = checkFullscreen
+                && Math.Abs(bounds.Left - m.Left) <= Slack && Math.Abs(bounds.Top - m.Top) <= Slack
+                && Math.Abs(bounds.Right - m.Right) <= Slack && Math.Abs(bounds.Bottom - m.Bottom) <= Slack
                 && (User32.GetStyle(_hwnd) & User32.WS_CAPTION) == 0;
         }
         return new TargetState(true, minimized, visible, moving, hung, fills || User32.IsZoomed(_hwnd), bounds)

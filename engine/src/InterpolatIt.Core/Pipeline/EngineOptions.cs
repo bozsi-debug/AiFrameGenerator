@@ -29,7 +29,15 @@ public sealed class EngineOptions
 
     public string? ModelsDirectory { get; init; }
     public string? CacheDirectory { get; init; }
-    public bool RequireNvidia { get; init; }
+
+    /// <summary>Direct3D adapter for capture, inference and presentation. Null picks the high-performance one.</summary>
+    public long? AdapterLuid { get; init; }
+
+    /// <summary>Folder with the TensorRT libraries, or null to use <see cref="BackendId"/> only.</summary>
+    public string? TensorRtDirectory { get; init; }
+
+    /// <summary>Refuse to run parts of the network on the CPU.</summary>
+    public bool StrictGpu { get; init; }
 
     /// <summary>Per-refresh CSV log of what the presenter did (verification and tuning).</summary>
     public string? PacingLogPath { get; init; }

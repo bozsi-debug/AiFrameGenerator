@@ -16,6 +16,7 @@ public sealed record StartupOptions(string? StartOnTitle, string? LogPath, doubl
     public string? PacingLogPath { get; init; }
     public int? TargetFps { get; init; }
     public string? Profile { get; init; }
+    public string? Engine { get; init; }
     public bool UpscaleOnly { get; init; }
     public bool Upscale { get; init; }
     public string? Aspect { get; init; }
@@ -56,6 +57,7 @@ public sealed record StartupOptions(string? StartOnTitle, string? LogPath, doubl
             PacingLogPath = Value("pacing-log"),
             TargetFps = targetFps > 0 ? targetFps : null,
             Profile = Value("profile"),
+            Engine = Value("engine"),
             UpscaleOnly = args.Contains("--upscale-only", StringComparer.OrdinalIgnoreCase),
             Upscale = args.Contains("--upscale", StringComparer.OrdinalIgnoreCase),
             Aspect = Value("aspect"),
@@ -79,6 +81,7 @@ public partial class App : Application
         // bitmap font with a decimal point only).
         CultureInfo.DefaultThreadCurrentCulture = CultureInfo.InvariantCulture;
         CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
+        CultureInfo.DefaultThreadCurrentUICulture = CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo("en-US");
         Options = StartupOptions.Parse(e.Args);
         DispatcherUnhandledException += OnUnhandledException;
         base.OnStartup(e);
@@ -96,6 +99,6 @@ public partial class App : Application
             Current.Shutdown(1);        // a message box would wait for nobody
             return;
         }
-        MessageBox.Show(e.Exception.Message, "Interpolate-it", MessageBoxButton.OK, MessageBoxImage.Error);
+        MessageBox.Show(e.Exception.Message, "AI Video Frame Generation", MessageBoxButton.OK, MessageBoxImage.Error);
     }
 }

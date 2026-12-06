@@ -37,6 +37,18 @@ internal static class Program
         var opt = Parse(args);
         Directory.CreateDirectory(opt.OutDir);
 
+        if (TensorRtDirectory is not null)
+        {
+            using var device = GpuDevice.Create();
+            if (TensorRtInstall)
+            {
+                int capability = TensorRtInstallation.SupportedCapability(GpuDevice.LuidToInt64(device.Adapter.Luid)) ?? throw new NotSupportedException("TensorRT does not support this GPU.");
+                await TensorRtInstallation.InstallAsync(TensorRtDirectory, capability, null, default);
+                Console.WriteLine($"installed for SM {capability}: {TensorRtInstallation.IsInstalled(TensorRtDirectory, capability)}");
+                return 0;
+            }
+            return TensorRtProbe.Run(device, TensorRtDirectory, ModelRegistry.Load(opt.ModelsDir), opt.OutDir, opt.Models, TensorRtLevel, TensorRtSize);
+        }
         if (VsrInput is not null)
         {
             using var device = GpuDevice.Create();
@@ -321,6 +333,10 @@ internal static class Program
     // ------------------------------------------------------------------ what a window of a given size costs
 
     private static (int Width, int Height)[] WindowSizes = [];
+    private static string? TensorRtDirectory;   // --tensorrt DIR: compare TensorRT with DirectML (speed and output)
+    private static bool TensorRtInstall;        // --tensorrt-install: download the libraries into that folder and stop
+    private static int TensorRtLevel = 3;       // --tensorrt-level 0..5
+    private static (int Width, int Height) TensorRtSize = (832, 448);
     private static string? VsrInput;        // --vsr-probe FILE.png: test the driver's own video enhancement on this picture
     private static int VsrScale = 2;
     private static (int Width, int Height)[] RecordSizes = [];     // --record-probe WxH[,WxH...]: can the recorder keep up
@@ -641,6 +657,10 @@ internal static class Program
                 case "--window":
                     WindowSizes = [.. args[++i].Split(',').Select(v => v.Split('x')).Select(v => (int.Parse(v[0]), int.Parse(v[1])))];
                     break;
+                case "--tensorrt": TensorRtDirectory = args[++i]; break;
+                case "--tensorrt-install": TensorRtInstall = true; break;
+                case "--tensorrt-level": TensorRtLevel = int.Parse(args[++i]); break;
+                case "--tensorrt-size": { var v = args[++i].Split('x'); TensorRtSize = (int.Parse(v[0]), int.Parse(v[1])); break; }
                 case "--vsr-probe": VsrInput = args[++i]; break;
                 case "--scale": VsrScale = int.Parse(args[++i]); break;
                 case "--record-probe":
@@ -678,6 +698,7 @@ internal static class Program
                                       "                   [--no-install] [--strict] [--no-tiers] [--out DIR] [--models-dir DIR]\n" +
                                       "                   [--diag] (node placement per provider)  [--legacy-dml]\n" +
                                       "                   [--window WxH[,WxH...]]  cost of each stage for windows of these sizes, nothing else\n" +
+                                      "                   [--tensorrt DIR [--tensorrt-install] [--tensorrt-level 3] [--tensorrt-size 832x448]]  TensorRT against DirectML\n" +
                                       "                   [--vsr-probe FILE.png [--scale 2]]  does the driver's video enhancement engage, and what does it cost\n" +
                                       "                   [--record-probe WxH[,WxH...] [--fps 120] [--seconds 5]]  does the MP4 recorder keep up at these sizes\n" +
                                       "                   [--hud-probe FILE.png]  the fps readout as a picture\n" +

@@ -105,6 +105,14 @@ public sealed class EngineStats
     public bool CadenceLocked { get; internal set; }
     public string Pacing { get; internal set; } = "";
     public string Backend { get; internal set; } = "";
+
+    /// <summary>What is being prepared while playback already runs, if anything.</summary>
+    public string? Preparation { get => _preparation; internal set => _preparation = value; }
+    private volatile string? _preparation;
+
+    /// <summary>Why a requested TensorRT is not used.</summary>
+    public string? TensorRtProblem { get => _tensorRtProblem; internal set => _tensorRtProblem = value; }
+    private volatile string? _tensorRtProblem;
     public string Model { get; internal set; } = "";
     public string GpuPriority { get; internal set; } = "";
     public int InferenceWidth { get; internal set; }

@@ -1,6 +1,6 @@
 # Standard TensorRT RIFE comparison
 
-The local benchmark is set up to use the repository's published RIFE 4.6 and 4.25 FP16 ONNX files, at 640×384 and 832×448. Each case uses the same fixed input shapes and deterministic frame pair at timestep 0.5. The synchronized host timings cover TensorRT enqueue and execution with device-resident bindings. They exclude CUDA context startup, engine build, uploads, downloads, capture, synthesis and presentation. The result is a standalone TensorRT inference diagnostic.
+The local benchmark uses the repository's published RIFE 4.6 and 4.25 FP16 ONNX files, at 640×384 and 832×448. Each case uses the same fixed input shapes and deterministic frame pair at timestep 0.5. The synchronized host timings cover TensorRT enqueue and execution with device-resident bindings. They exclude CUDA context startup, engine build, uploads, downloads, capture, synthesis and presentation. The result is a standalone TensorRT inference diagnostic.
 
 The host reported a GeForce RTX 2080 SUPER, compute capability 7.5 and driver 621.47. The TensorRT 10.x support matrix covers SM 7.5, and the 10.14.1 CUDA 12 build requires an NVIDIA Windows driver of at least the R537 branch. The runtime package contains a dedicated `nvinfer_builder_resource_sm75_10.dll`. Python 3.10.11 x64 was already available. See [TensorRT 10.x support matrix](https://docs.nvidia.com/deeplearning/tensorrt/10.x.x/getting-started/support-matrix.html) and [10.14.1 release notes](https://docs.nvidia.com/deeplearning/tensorrt/10.x.x/getting-started/release-notes-10/10.14.1.html).
 
@@ -18,6 +18,17 @@ Run from the repository root with the existing CPython 3.10 x64 executable.
 py -3.10 -I tools/Benchmark-TensorRT.py
 ```
 
-## Status
+## Results
 
-No timings exist. On 2026-12-06 the runtime loaded and accepted the models, but all four cases stopped before engine creation with `TensorRT refused shape` for `img0`. The benchmark script needs a fix before it can compare the backends. It was not repeated because the PC was in use. The application uses DirectML, which met the 50 FPS fullscreen target at about 33% board load.
+Measured on 2026-12-06. The TensorRT column is this script (network only). The other two come from the application's own sessions and include the transfers between CPU and GPU, measured with `InterpolatIt.Bench`.
+
+| Network | TensorRT, network only | TensorRT in the application | DirectML in the application |
+|---|---|---|---|
+| RIFE 4.6, 640 × 384 | 1.9 ms | not measured | 4.0 ms |
+| RIFE 4.6, 768 × 320 | not measured | 2.7 ms | 4.3 ms |
+| RIFE 4.6, 832 × 448 | 2.2 ms | 3.0–3.2 ms (levels 1 and 2) | 5.9–6.2 ms |
+| RIFE 4.6, 960 × 384 | not measured | 3.5 ms | 5.8 ms |
+| RIFE 4.25, 640 × 384 | 3.4 ms | not measured | 7.6 ms |
+| RIFE 4.25, 832 × 448 | 4.5 ms | not measured | 11.7 ms |
+
+For RIFE 4.6 the flow from both engines differed by 0.006–0.008 pixels in the median and at most 0.16 pixels at the 99th percentile. Compiling one network took 41–89 seconds, and lower optimization levels were no faster to compile. TensorRT is the default where it is installed.

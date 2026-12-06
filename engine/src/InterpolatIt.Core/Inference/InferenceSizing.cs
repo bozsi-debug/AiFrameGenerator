@@ -27,6 +27,20 @@ public static class InferenceSizing
         return (w, h);
     }
 
+    /// <summary>
+    /// Like <see cref="For"/>, limited to one 16:9 and one 21:9 size per tier where the window is near either, so
+    /// that a compiled network serves many window sizes. The slight stretch is undone with the flow's own scale.
+    /// </summary>
+    public static (int Width, int Height) ForCompiled(int contentWidth, int contentHeight, int maxPixels, int multiple = 64)
+    {
+        if (contentWidth <= 0 || contentHeight <= 0) throw new ArgumentOutOfRangeException(nameof(contentWidth));
+        int tier = TierAtOrBelow((int)Math.Min(maxPixels, (long)contentWidth * contentHeight));
+        double aspect = (double)contentWidth / contentHeight;
+        double wide = Math.Abs(Math.Log(aspect / (16.0 / 9))), ultrawide = Math.Abs(Math.Log(aspect / (43.0 / 18)));
+        if (Math.Min(wide, ultrawide) > Math.Log(1.25)) return For(contentWidth, contentHeight, maxPixels, multiple);
+        return wide <= ultrawide ? For(1920, 1080, tier, multiple) : For(3440, 1440, tier, multiple);
+    }
+
     private static int Round(double value, int multiple)
         => Math.Max(2 * multiple, (int)Math.Round(value / multiple) * multiple);
 

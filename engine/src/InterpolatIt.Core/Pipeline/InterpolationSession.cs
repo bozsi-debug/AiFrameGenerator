@@ -120,7 +120,7 @@ public sealed partial class InterpolationSession : IDisposable
         {
             Phase = Math.Clamp(options.PresentPhase, 0.05, 0.95),
         };
-        var gpu = GpuDevice.Create(requireNvidia: options.RequireNvidia);
+        var gpu = GpuDevice.Create(options.AdapterLuid);
         string gpuPriority = options.RaiseGpuPriority ? gpu.RaiseSchedulingPriority() : "not raised";
         OverlayWindow overlay;
         try

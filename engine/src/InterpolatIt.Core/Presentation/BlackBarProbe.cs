@@ -72,7 +72,8 @@ internal sealed unsafe class BlackBarProbe : IDisposable
                 {
                     var rows = new ReadOnlySpan<uint>((void*)map.DataPointer, height);
                     var columns = new ReadOnlySpan<uint>((byte*)map.DataPointer + map.RowPitch, width);
-                    _detection.Observe(BlackBarDetection.Find(rows, columns), _sampledAt);
+                    if (!_detection.Confirm(rows, columns, _sampledAt))
+                        _detection.Observe(BlackBarDetection.Find(rows, columns), _sampledAt);
                 }
                 finally
                 {

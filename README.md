@@ -1,6 +1,6 @@
 # AI Video Frame Generation
 
-Select an application window and run RIFE frame generation on it from the outside. Windows Graphics Capture provides the window image, DirectML runs inference on the NVIDIA GPU, and Direct3D presents the result in a click-through overlay. The source application continues to handle playback, sound, subtitles and input.
+Select an application window and run RIFE frame generation on it from the outside. Windows Graphics Capture provides the window image, TensorRT or DirectML runs the AI on the graphics card, and Direct3D presents the result in a click-through overlay. The source application continues to handle playback, sound, subtitles and input.
 
 ## Run
 
@@ -9,13 +9,17 @@ Select an application window and run RIFE frame generation on it from the outsid
 3. Check the **Source window** (a Jellyfin or Comet window is preselected when found) and click **Turn Frame Generation on**. Use **Refresh** if the window opened after the launcher.
 4. Press **Ctrl+Alt+I** to switch frame generation. The main stop button releases the complete session. Closing the window also releases capture, the model and the overlay.
 
-The current build supports Windows 11 24H2 or newer and a supported NVIDIA DirectX 12 adapter. Choose an automatic 2×, 3× or 4× cadence, or request 48, 50, 60, 72, 96, 100, 120, 144, 192 or 200 FPS. A fixed target that does not divide the measured refresh uses alternating refresh intervals. Targets above 60 FPS are marked experimental. The display caps the target, and the dashboard flags output that falls behind the target. For example, on a 200 Hz screen 50 FPS uses four refreshes per frame, while 48 FPS uses a mix of four and five.
+The current build needs Windows 11 24H2 or newer and a DirectX 12 graphics card. The fastest card is detected and selected automatically, and another one can be chosen under **Graphics card**.
+
+**AI engine** is automatic as well. NVIDIA cards from the GTX 16 and RTX 20 series up to the RTX 50 series use TensorRT once it has been downloaded with the button in the window. Everything else uses DirectML. TensorRT compiles each model and picture size for the card once, which takes one to two minutes in the background while DirectML plays on. The compiled networks are kept in `data/capture/cache`.
+
+Choose an automatic 2×, 3× or 4× cadence, or request 48, 50, 60, 72, 96, 100, 120, 144, 192 or 200 FPS. A fixed target that does not divide the measured refresh uses alternating refresh intervals. The display caps the target, and the dashboard flags output that falls behind the target. For example, on a 200 Hz screen 50 FPS uses four refreshes per frame, while 48 FPS uses a mix of four and five.
 
 **Performance**, **Balanced** and **Quality** set the upper resolution for RIFE motion estimation. **Automatic** starts with a smaller budget for high targets and lowers its budget when inference or missed frames indicate sustained load. Both RIFE models are selectable. The scheduler can use RIFE 4.6 for continuous timesteps when RIFE 4.25 is selected.
 
 Scene-change detection and duplicate filtering are enabled by default and can be saved independently. Optional **AI upscaling** attempts NVIDIA RTX Video Super Resolution with or without RIFE. It verifies a real change in pixels before reporting upscaling as active. Its internal enlarged frame is resampled to the selected window bounds. The RTX driver setting controls availability.
 
-The original aspect is the default. The fullscreen overlay offers 21:9, 2.35:1, 2.39:1 and automatic black-bar detection. Manual cropping can clip source content. Automatic removal requires stable borders and preserves the visible picture, so some borders can remain on a display with a different aspect ratio.
+The original aspect is the default. The fullscreen overlay offers 21:9, 2.35:1, 2.39:1 and automatic black-bar detection. A chosen aspect zooms the film itself to fill a wide screen and can cut off subtitles. Automatic removal requires stable borders and preserves the visible picture, so some borders can remain on a display with a different aspect ratio.
 
 **Source FPS** is estimated from accepted visual updates. **Generated FPS** counts interpolated frames rendered by RIFE. **Actual FPS** counts distinct display confirmations from DXGI and is unavailable while confirmations are missing. The panel reports inference time, scheduled picture delay, scene cuts, frame counters and board-wide NVML readings. The original sound continues on the source application's timeline. Protected video and exclusive fullscreen surfaces may be unavailable to Windows capture.
 
@@ -29,6 +33,12 @@ After preparing the pinned SDK and models, run the build from the project root.
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File tools/Build.ps1
+```
+
+Create the ZIP to pass on as `dist/AIVideoFrameGeneration-portable.zip`. It leaves out settings, caches and the TensorRT files, which each user downloads from NVIDIA.
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File tools/Package.ps1
 ```
 
 The browser smoke test uses a separate Chrome test profile under `.work` and generates its own 1080p video using FFmpeg.

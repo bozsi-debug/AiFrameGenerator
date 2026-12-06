@@ -4,6 +4,14 @@ using Vortice.DXGI;
 
 namespace InterpolatIt.Core.Gpu;
 
+/// <summary>A graphics card as Direct3D reports it. The LUID is only valid until the next restart.</summary>
+public sealed record GpuInfo(long Luid, string Name, uint VendorId, uint DeviceId)
+{
+    /// <summary>Identifies the card model across restarts.</summary>
+    public string Id => $"{VendorId:X4}:{DeviceId:X4}";
+    public bool IsNvidia => VendorId == 0x10DE;
+}
+
 /// <summary>
 /// The single Direct3D 11 device shared by capture, analysis, synthesis and presentation.
 /// <para>
@@ -79,8 +87,25 @@ public sealed class GpuDevice : IDisposable
             _eventQuery = device.CreateQuery(QueryType.Event, QueryFlags.None);
     }
 
+    /// <summary>The hardware adapters, fastest first. A card that a virtual display driver lists again appears once.</summary>
+    public static IReadOnlyList<GpuInfo> List()
+    {
+        using var factory = DXGI.CreateDXGIFactory1<IDXGIFactory6>();
+        var found = new List<GpuInfo>();
+        for (uint i = 0; factory.EnumAdapterByGpuPreference(i, GpuPreference.HighPerformance, out IDXGIAdapter1? adapter).Success; i++)
+        {
+            using (adapter)
+            {
+                var desc = adapter!.Description1;
+                var info = new GpuInfo(LuidToInt64(desc.Luid), desc.Description.Trim(), (uint)desc.VendorId, (uint)desc.DeviceId);
+                if ((desc.Flags & AdapterFlags.Software) == 0 && !found.Any(known => known.Id == info.Id)) found.Add(info);
+            }
+        }
+        return found;
+    }
+
     /// <summary>Creates the device on the adapter with the given LUID, or on the high-performance adapter.</summary>
-    public static GpuDevice Create(long? adapterLuid = null, bool requireNvidia = false)
+    public static GpuDevice Create(long? adapterLuid = null)
     {
         using var factory = DXGI.CreateDXGIFactory1<IDXGIFactory6>();
         IDXGIAdapter1? chosen = null;
@@ -88,15 +113,14 @@ public sealed class GpuDevice : IDisposable
         {
             var desc = adapter!.Description1;
             bool usable = (desc.Flags & AdapterFlags.Software) == 0
-                          && (!requireNvidia || desc.VendorId == 0x10de)
                           && (adapterLuid is null || LuidToInt64(desc.Luid) == adapterLuid);
             if (usable && chosen is null) chosen = adapter;
             else adapter.Dispose();
         }
         if (chosen is null)
-            throw new InvalidOperationException(requireNvidia
-                ? "No NVIDIA Direct3D adapter found."
-                : "No hardware Direct3D adapter found.");
+            throw new InvalidOperationException(adapterLuid is null
+                ? "No hardware Direct3D adapter found."
+                : "The selected graphics card is no longer available.");
 
         using (chosen)
         {

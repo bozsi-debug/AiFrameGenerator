@@ -118,11 +118,11 @@ def make_engine(trt, runtime, log, model, shape, cache_path, optimization):
     config.builder_optimization_level = optimization
     config.set_memory_pool_limit(trt.MemoryPoolType.WORKSPACE, 1024 * 1024 * 1024)
     config.max_aux_streams = 0
-    profile = builder.create_optimization_profile()
-    for name in ("img0", "img1"):
-        if not profile.set_shape(name, shape, shape, shape):
-            raise RuntimeError(f"TensorRT refused shape {shape} for {name}")
-    config.add_optimization_profile(profile)
+    # Fixed shapes match how the application specializes a session to its inference size.
+    for i in range(network.num_inputs):
+        tensor = network.get_input(i)
+        if tensor.name in ("img0", "img1"):
+            tensor.shape = shape
     serialized = builder.build_serialized_network(network, config)
     if serialized is None:
         raise RuntimeError(f"TensorRT failed to build {model.name} for {shape}")
@@ -158,9 +158,6 @@ def benchmark(trt, cuda, runtime, log, model, width, height, samples, warmup, op
         ctx = engine.create_execution_context()
         if ctx is None:
             raise RuntimeError("TensorRT could not create an execution context.")
-        for name in ("img0", "img1"):
-            if not ctx.set_input_shape(name, shape):
-                raise RuntimeError(f"TensorRT refused execution shape {shape} for {name}")
         inputs = test_inputs(width, height)
         outputs = {}
         for i in range(engine.num_io_tensors):
@@ -171,8 +168,7 @@ def benchmark(trt, cuda, runtime, log, model, width, height, samples, warmup, op
                 raise RuntimeError(f"Unexpected tensor details {name}: {dtype} {dims}")
             length = 2 * math.prod(dims)
             ptr = cuda.allocate(stack, length)
-            if not ctx.set_tensor_address(name, ptr.value):
-                raise RuntimeError(f"TensorRT could not bind {name}")
+            ctx.set_tensor_address(name, ptr.value)     # raises on failure and returns None
             if name in inputs:
                 data = inputs[name]
                 if len(data) != length:
