@@ -1,11 +1,13 @@
 namespace InterpolatIt.Timing;
 
 /// <summary>
-/// Chooses the output cadence. Output frames are shown every m-th display refresh, where m makes the output
-/// rate the display-synchronous rate nearest to (source rate x factor): 25 fps "x2" on 120 Hz becomes 60 fps.
+/// Chooses a display-synchronous cadence for a source multiplier or a fixed output rate.
 /// </summary>
 public static class PacingPolicy
 {
+    public static IReadOnlyList<int> ManualTargetFpsOptions { get; } =
+        Array.AsReadOnly(new[] { 48, 50, 60, 72, 96, 100, 120, 144, 192, 200 });
+
     /// <summary>More than this many slot slips per second between source x factor and the output rate means the
     /// two are not the same rate, and timesteps must be computed per slot.</summary>
     public const double MaxSteppedSlipsPerSecond = 0.25;
@@ -15,8 +17,16 @@ public static class PacingPolicy
     /// <param name="factor">Requested multiplier N.</param>
     /// <param name="locked">Whether the source cadence is locked.</param>
     /// <param name="refreshesPerFrame">Slot spacing to keep (hysteresis); 0 = choose the nearest.</param>
-    public static PacingMode Select(double sourcePeriod, double refreshPeriod, int factor, bool locked, int refreshesPerFrame = 0)
+    /// <param name="manualTargetFps">Fixed target rate, or null to use the source multiplier.</param>
+    public static PacingMode Select(double sourcePeriod, double refreshPeriod, int factor, bool locked,
+        int refreshesPerFrame = 0, int? manualTargetFps = null)
     {
+        if (manualTargetFps is int target)
+        {
+            ArgumentOutOfRangeException.ThrowIfNegativeOrZero(target);
+            return new PacingMode(PacingKind.Continuous, factor, 0, target);
+        }
+
         if (factor < 1) throw new ArgumentOutOfRangeException(nameof(factor));
         if (!(sourcePeriod > 0) || !(refreshPeriod > 0))
             return new PacingMode(PacingKind.Continuous, factor, Math.Max(1, refreshesPerFrame));
@@ -51,5 +61,10 @@ public static class PacingPolicy
         => sourcePeriod / (factor * refreshPeriod);
 
     /// <summary>Output frames per second for a mode on a display with the given refresh period.</summary>
-    public static double OutputRate(PacingMode mode, double refreshPeriod) => 1.0 / (mode.RefreshesPerFrame * refreshPeriod);
+    public static double OutputRate(PacingMode mode, double refreshPeriod) => mode.ManualTargetFps is int target
+        ? Math.Min(target, 1.0 / refreshPeriod)
+        : 1.0 / (mode.RefreshesPerFrame * refreshPeriod);
+
+    public static bool IsManualTargetLimited(int targetFps, double refreshPeriod) =>
+        targetFps * refreshPeriod > 1.0 + 1e-9;
 }

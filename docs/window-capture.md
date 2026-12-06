@@ -18,6 +18,6 @@ The windowed tests exercised ON, OFF, browser playback after OFF, ON again and c
 
 The displayed delay measures the engine's scheduling offset relative to the source video. The browser retains its audio pipeline. Independent end-to-end audio-to-display measurements are still pending. If Chrome stops rendering a covered or inactive window, bring the source window back into view.
 
-## Next milestone
+## Follow-up
 
-Measure longer playback with dialogue and subtitles, and measure audio-to-display offset with synchronized markers. Validate fixed FPS choices and 3× and 4× mode on the RTX 2080 SUPER before exposing them. Evaluate independent upscaling and optional ultrawide crop controls after the appropriate presentation paths pass tests. The current build preserves the window image proportions.
+See [Advanced Frame Generation results](advanced-frame-generation.md) for the follow-up work and its remaining gaps.

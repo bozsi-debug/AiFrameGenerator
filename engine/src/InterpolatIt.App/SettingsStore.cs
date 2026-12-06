@@ -6,7 +6,15 @@ namespace InterpolatIt.App;
 internal sealed class Settings
 {
     public string Model { get; set; } = "rife-v4.6";
-    public string Profile { get; set; } = "performance";
+    public string Profile { get; set; } = "auto";
+    public int Factor { get; set; } = 2;
+    public int? TargetFps { get; set; }
+    public bool FrameGeneration { get; set; } = true;
+    public bool Upscaling { get; set; }
+    public bool SceneChanges { get; set; } = true;
+    public bool FilterDuplicates { get; set; } = true;
+    public string Aspect { get; set; } = "Off";
+    public bool RemoveBlackBars { get; set; }
 }
 
 internal static class SettingsStore

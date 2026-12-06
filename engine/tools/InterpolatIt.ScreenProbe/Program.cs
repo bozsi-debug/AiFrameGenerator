@@ -33,6 +33,8 @@ internal static unsafe class Program
             a[args[i][2..]] = hasValue ? args[++i] : null;
         }
         double D(string k, double fallback) => a.TryGetValue(k, out string? v) && v is not null ? double.Parse(v, CultureInfo.InvariantCulture) : fallback;
+        if (uint.TryParse(a.GetValueOrDefault("av-process"), out uint audioProcess))
+            return AvProbe.Run(audioProcess, (int)D("av-x", 1720), (int)D("av-y", 650), D("seconds", 12));
         if (a.ContainsKey("help"))
         {
             Console.WriteLine(

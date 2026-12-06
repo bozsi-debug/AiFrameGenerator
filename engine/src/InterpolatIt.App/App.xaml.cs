@@ -14,6 +14,13 @@ public sealed record StartupOptions(string? StartOnTitle, string? LogPath, doubl
 {
     /// <summary><c>--pacing-log FILE</c>: the engine's per-refresh log (numbers only), one file per start.</summary>
     public string? PacingLogPath { get; init; }
+    public int? TargetFps { get; init; }
+    public string? Profile { get; init; }
+    public bool UpscaleOnly { get; init; }
+    public bool Upscale { get; init; }
+    public string? Aspect { get; init; }
+    public bool RemoveBlackBars { get; init; }
+    public int DiagnosticInterval { get; init; } = 1;
 
     /// <summary><c>--record FILE</c>: where the Record button / Ctrl+Alt+R writes (default: a dated file in
     /// Videos\Interpolate-it).</summary>
@@ -42,9 +49,18 @@ public sealed record StartupOptions(string? StartOnTitle, string? LogPath, doubl
         }
         double.TryParse(Value("exit-after"), NumberStyles.Float, CultureInfo.InvariantCulture, out double exitAfter);
         int.TryParse(Value("factor"), out int factor);
+        int.TryParse(Value("target-fps"), out int targetFps);
+        int.TryParse(Value("log-interval"), out int diagnosticInterval);
         return new StartupOptions(Value("start-on-title"), Value("log"), exitAfter, factor, Value("model"))
         {
             PacingLogPath = Value("pacing-log"),
+            TargetFps = targetFps > 0 ? targetFps : null,
+            Profile = Value("profile"),
+            UpscaleOnly = args.Contains("--upscale-only", StringComparer.OrdinalIgnoreCase),
+            Upscale = args.Contains("--upscale", StringComparer.OrdinalIgnoreCase),
+            Aspect = Value("aspect"),
+            RemoveBlackBars = args.Contains("--remove-black-bars", StringComparer.OrdinalIgnoreCase),
+            DiagnosticInterval = Math.Clamp(diagnosticInterval, 1, 60),
             RecordPath = Value("record"),
             NoSettings = args.Any(a => a.Equals("--no-settings", StringComparison.OrdinalIgnoreCase)),
             Enhance = args.Any(a => a.Equals("--enhance", StringComparison.OrdinalIgnoreCase)),

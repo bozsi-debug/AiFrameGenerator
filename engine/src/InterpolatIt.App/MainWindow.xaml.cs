@@ -7,6 +7,8 @@ using System.Windows.Threading;
 using AIVideoFrameGeneration;
 using InterpolatIt.Core.Capture;
 using InterpolatIt.Core.Pipeline;
+using InterpolatIt.Core.Presentation;
+using InterpolatIt.Timing;
 
 namespace InterpolatIt.App;
 
@@ -15,6 +17,12 @@ public partial class MainWindow : Window
     private sealed record WindowItem(WindowInfo Info)
     {
         public string Label => string.IsNullOrEmpty(Info.ProcessName) ? Info.Title : $"{Info.Title} ({Info.ProcessName})";
+    }
+
+    private sealed record CadenceChoice(int? Fps)
+    {
+        // Rates above 60 FPS have no fullscreen measurement on the target GPU yet. See docs/advanced-frame-generation.md.
+        public string Label => Fps is int value ? value > 60 ? $"{value} FPS (experimental)" : $"{value} FPS" : "Automatic multiplier";
     }
 
     private readonly StartupOptions _startup = App.Options;
@@ -30,24 +38,37 @@ public partial class MainWindow : Window
     private bool _closing;
     private bool _allowClose;
     private int _sessionNumber;
+    private nint _activeWindow;
 
     public MainWindow()
     {
         InitializeComponent();
         _settings = _startup.NoSettings ? new Settings() : SettingsStore.Load();
         ModelList.SelectedIndex = (_startup.Model ?? _settings.Model) == "rife-v4.25" ? 1 : 0;
-        ProfileList.SelectedIndex = _settings.Profile switch { "balanced" => 1, "quality" => 2, _ => 0 };
+        SelectTag(ProfileList, _startup.Profile ?? _settings.Profile);
+        SelectTag(FactorList, (_startup.Factor is >= 2 and <= 4 ? _startup.Factor : _settings.Factor).ToString(CultureInfo.InvariantCulture));
+        SelectTag(AspectList, _startup.Aspect ?? _settings.Aspect);
+        var choices = new[] { new CadenceChoice(null) }.Concat(PacingPolicy.ManualTargetFpsOptions.Select(fps => new CadenceChoice(fps))).ToArray();
+        TargetList.DisplayMemberPath = nameof(CadenceChoice.Label);
+        TargetList.ItemsSource = choices;
+        TargetList.SelectedItem = choices.FirstOrDefault(choice => choice.Fps == (_startup.TargetFps ?? _settings.TargetFps)) ?? choices[0];
+        FrameGenerationSwitch.IsChecked = _settings.FrameGeneration && !_startup.UpscaleOnly;
+        UpscaleSwitch.IsChecked = _settings.Upscaling || _startup.Upscale || _startup.UpscaleOnly;
+        SceneSwitch.IsChecked = _settings.SceneChanges;
+        DuplicateSwitch.IsChecked = _settings.FilterDuplicates;
+        BlackBarsSwitch.IsChecked = _settings.RemoveBlackBars || _startup.RemoveBlackBars;
         RefreshWindows();
         _timer = new DispatcherTimer(TimeSpan.FromMilliseconds(350), DispatcherPriority.Background,
             (_, _) => RefreshStatus(), Dispatcher);
         _ready = true;
+        SetControls(active: false, busy: false);
     }
 
     protected override void OnSourceInitialized(EventArgs e)
     {
         base.OnSourceInitialized(e);
         _hotkeys = new HotkeyService(this);
-        if (!_hotkeys.Register(HotkeyService.Control | HotkeyService.Alt, 0x49, Toggle))
+        if (!_hotkeys.Register(HotkeyService.Control | HotkeyService.Alt, 0x49, ToggleFrameGeneration))
             HotkeyText.Text = "Ctrl+Alt+I is in use";
         if (_startup.StartOnTitle is string title)
             Dispatcher.BeginInvoke(() =>
@@ -64,7 +85,15 @@ public partial class MainWindow : Window
         nint keep = selected != 0 ? selected : (WindowList.SelectedItem as WindowItem)?.Info.Handle ?? 0;
         var items = WindowEnumerator.GetCapturableWindows().Select(info => new WindowItem(info)).ToList();
         WindowList.ItemsSource = items;
-        WindowList.SelectedItem = items.FirstOrDefault(item => item.Info.Handle == keep);
+        WindowList.SelectedItem = items.FirstOrDefault(item => item.Info.Handle == keep)
+            ?? (keep == 0 ? SuggestedWindow(items) : null);
+    }
+
+    /// <summary>Preselects the likely film window on a fresh list. Capture still waits for the user to start it.</summary>
+    private static WindowItem? SuggestedWindow(List<WindowItem> items)
+    {
+        return items.FirstOrDefault(item => item.Info.Title.Contains("Jellyfin", StringComparison.OrdinalIgnoreCase))
+            ?? items.FirstOrDefault(item => item.Info.ProcessName.Equals("comet", StringComparison.OrdinalIgnoreCase));
     }
 
     private void Refresh_Click(object sender, RoutedEventArgs e) => RefreshWindows();
@@ -73,13 +102,67 @@ public partial class MainWindow : Window
 
     private void Option_Changed(object sender, RoutedEventArgs e)
     {
-        if (!_ready || _startup.NoSettings) return;
+        if (!_ready) return;
+        FactorList.IsEnabled = SelectedTarget is null;
+        SaveSettings();
+    }
+
+    private void Feature_Changed(object sender, RoutedEventArgs e)
+    {
+        if (!_ready) return;
+        SaveSettings();
+        if (_closing || !_transition.IsCompleted) return;
+        if (_session is null) { SetControls(active: false, busy: false); return; }
+        _transition = RestartEffectsAsync(_activeWindow);
+    }
+
+    private void SaveSettings()
+    {
+        if (_startup.NoSettings) return;
         _settings.Model = SelectedTag(ModelList);
         _settings.Profile = SelectedTag(ProfileList);
+        _settings.Factor = SelectedFactor;
+        _settings.TargetFps = SelectedTarget;
+        _settings.Aspect = SelectedTag(AspectList);
+        _settings.FrameGeneration = FrameGenerationSwitch.IsChecked == true;
+        _settings.Upscaling = UpscaleSwitch.IsChecked == true;
+        _settings.SceneChanges = SceneSwitch.IsChecked == true;
+        _settings.FilterDuplicates = DuplicateSwitch.IsChecked == true;
+        _settings.RemoveBlackBars = BlackBarsSwitch.IsChecked == true;
         SettingsStore.Save(_settings);
     }
 
     private static string SelectedTag(ComboBox selector) => (string)((ComboBoxItem)selector.SelectedItem).Tag;
+    private static void SelectTag(ComboBox selector, string value)
+    {
+        selector.SelectedItem = selector.Items.OfType<ComboBoxItem>().FirstOrDefault(option => Equals(option.Tag, value))
+            ?? selector.Items[0];
+    }
+
+    private int? SelectedTarget => (TargetList.SelectedItem as CadenceChoice)?.Fps;
+    private int SelectedFactor => int.Parse(SelectedTag(FactorList), CultureInfo.InvariantCulture);
+    private bool FrameGeneration => FrameGenerationSwitch.IsChecked == true;
+    private bool OtherEffects => UpscaleSwitch.IsChecked == true || BlackBarsSwitch.IsChecked == true ||
+        SelectedAspect != AspectCropMode.Off;
+    private AspectCropMode SelectedAspect => Enum.Parse<AspectCropMode>(SelectedTag(AspectList));
+
+    private async Task RestartEffectsAsync(nint window)
+    {
+        await StopAsync();
+        if (!_closing && (FrameGeneration || OtherEffects)) await StartAsync(window);
+    }
+
+    private void ToggleFrameGeneration()
+    {
+        if (_closing || !_transition.IsCompleted) return;
+        if (_session is null)
+        {
+            FrameGenerationSwitch.IsChecked = true;
+            Toggle();
+        }
+        else if (FrameGeneration && !OtherEffects) Toggle();
+        else FrameGenerationSwitch.IsChecked = !FrameGeneration;
+    }
 
     private void Toggle()
     {
@@ -91,6 +174,11 @@ public partial class MainWindow : Window
 
     private async Task StartAsync(nint window)
     {
+        if (!FrameGeneration && !OtherEffects)
+        {
+            ShowIdle("Choose an effect before starting.");
+            return;
+        }
         SetControls(active: true, busy: true);
         StateText.Text = "Starting capture";
         string? pacingLog = _startup.PacingLogPath is string path
@@ -100,13 +188,23 @@ public partial class MainWindow : Window
         var options = new EngineOptions
         {
             TargetWindow = window,
-            Factor = 2,
+            Factor = SelectedFactor,
+            ManualTargetFps = SelectedTarget,
+            Passthrough = !FrameGeneration,
+            Upscale = UpscaleSwitch.IsChecked == true,
+            AspectCrop = SelectedAspect,
+            RemoveBlackBars = BlackBarsSwitch.IsChecked == true,
+            DetectSceneChanges = SceneSwitch.IsChecked == true,
+            FilterDuplicates = DuplicateSwitch.IsChecked == true,
             BackendId = "dml",
             RequireNvidia = true,
             CacheDirectory = Path.Combine(SettingsStore.DataDirectory, "cache"),
             ModelId = SelectedTag(ModelList),
+            AutomaticProfile = SelectedTag(ProfileList) == "auto",
             MaxInferencePixels = SelectedTag(ProfileList) switch
             {
+                "auto" => (SelectedTarget is > 60 || SelectedTarget is null && SelectedFactor > 2)
+                    ? 640 * 384 : 832 * 448,
                 "balanced" => 832 * 448,
                 "quality" => 1280 * 704,
                 _ => 640 * 384,
@@ -118,9 +216,10 @@ public partial class MainWindow : Window
         {
             var session = await Task.Run(() => InterpolationSession.Start(options));
             _session = session;
+            _activeWindow = window;
             session.Stopped += reason => Dispatcher.BeginInvoke(() => SessionStopped(session, reason));
             if (!session.IsRunning) _ = Dispatcher.BeginInvoke(() => SessionStopped(session, session.StopReason ?? "Capture ended."));
-            Log($"start: {options.ModelId}, {options.BackendId}, x{options.Factor}");
+            Log($"start: {options.ModelId}, {options.BackendId}, x{options.Factor}, requested {options.ManualTargetFps?.ToString() ?? "auto"}, passthrough {options.Passthrough}, upscale {options.Upscale}");
         }
         catch (Exception error)
         {
@@ -160,15 +259,19 @@ public partial class MainWindow : Window
     private void SetControls(bool active, bool busy)
     {
         WindowList.IsEnabled = RefreshButton.IsEnabled = OptionsGrid.IsEnabled = !active && !busy;
+        PictureGrid.IsEnabled = FilterGrid.IsEnabled = !active && !busy;
+        FeatureGrid.IsEnabled = !busy;
         ToggleButton.IsEnabled = !busy;
-        ToggleButton.Content = active ? "Turn Frame Generation off" : "Turn Frame Generation on";
+        ToggleButton.Content = FrameGeneration ? (active ? "Turn Frame Generation off" : "Turn Frame Generation on")
+            : (active ? "Stop processing" : "Start processing");
     }
 
     private void ShowIdle(string? detail = null)
     {
         StateText.Text = "Frame Generation off";
         SourceText.Text = GeneratedText.Text = ActualText.Text = "—";
-        DetailText.Text = detail ?? "Select a window to begin 2× interpolation.";
+        DetailText.Text = detail ?? "Select a window to begin.";
+        EffectsText.Text = "";
     }
 
     private void RefreshStatus()
@@ -185,23 +288,41 @@ public partial class MainWindow : Window
             StateText.Text = stats.State switch
             {
                 EngineState.Starting => "Preparing RIFE",
-                EngineState.Interpolating => "Frame Generation on",
+                EngineState.Interpolating => session.Options.Passthrough ? "Showing processed window" : "Frame Generation on",
                 EngineState.Waiting => "Waiting for motion",
-                EngineState.Bypass => "Showing original window",
+                EngineState.Bypass => session.Options.Passthrough ? "Showing processed window" : "Showing original window",
                 _ => stats.State.ToString(),
             };
             double actual = stats.ActualFps;
             string resolution = stats.Width > 0 ? $"{stats.Width} × {stats.Height}" : "—";
             string timing = actual > 0 ? $"{1000 / actual:F1} ms frame interval" : "—";
-            DetailText.Text = stats.Message ?? $"{stats.Backend}  ·  {stats.Model}  ·  {resolution}\n"
+            string requested = stats.RequestedTargetFps is int fps ? $" (requested {fps})" : "";
+            string limited = stats.TargetFpsLimited ? " · limited by display" : "";
+            string displayRate = stats.RefreshHz > 0 ? $"{stats.RefreshHz:F1} Hz display" : "Display refresh unavailable";
+            string loadLimited = !session.Options.Passthrough && stats.State == EngineState.Interpolating &&
+                stats.TargetFps > 0 && actual > 0 && actual < stats.TargetFps * 0.90
+                ? " · output below target" : "";
+            string pipelineLabel = session.Options.Passthrough ? "Capture and presentation"
+                : $"{stats.Backend}  ·  {stats.Model}  ·  {stats.InferenceWidth} × {stats.InferenceHeight} inference";
+            string? idle = stats.State == EngineState.Waiting && stats.Arrived.Rate() <= 0
+                ? "The selected window is sending no new frames. Start playback and keep the video visible." : null;
+            DetailText.Text = stats.Message ?? idle ?? $"{pipelineLabel}  ·  {resolution}\n"
                 + $"{timing}  ·  {stats.InferenceMs:F1} ms inference  ·  {stats.DelayMs:F1} ms scheduled video delay\n"
-                + $"{stats.RefreshHz:F1} Hz display  ·  {stats.TargetFps:F1} FPS target  ·  {stats.SceneCuts} scene cuts";
+                + $"{displayRate}  ·  {Rate(stats.TargetFps)} FPS target{requested}{limited}{loadLimited}\n"
+                + $"{stats.SceneCuts} cuts  ·  {stats.Duplicates} duplicates  ·  {stats.LatePresents + stats.StaleDropped + stats.Misses} missed / dropped";
+            EffectsText.Text = string.Join("\n", new[] {
+                stats.CropStatus,
+                session.Options.Upscale ? stats.Upscaling
+                    ? $"RTX Video {stats.UpscaleInputWidth} × {stats.UpscaleInputHeight} → {stats.UpscaleWidth} × {stats.UpscaleHeight} internally"
+                    : stats.UpscaleProblem ?? "Checking RTX Video support" : null
+            }.Where(text => !string.IsNullOrEmpty(text)));
             if (_startup.LogPath is not null && now >= _nextLogLine)
             {
-                _nextLogLine = now.AddSeconds(1);
+                _nextLogLine = now.AddSeconds(_startup.DiagnosticInterval);
                 Log($"{StateText.Text} | source {SourceText.Text} generated {GeneratedText.Text} actual {ActualText.Text} | " +
                     $"target {stats.TargetFps:F1} refresh {stats.RefreshHz:F1} inference {stats.InferenceMs:F1} delay {stats.DelayMs:F1} | " +
-                    $"{stats.Backend} | {stats.Diagnostics()}");
+                    $"{stats.Backend} | {stats.Diagnostics()} | GPU {_gpu.Usage} temp {_gpu.Temperature} VRAM {_gpu.Memory}" +
+                    $" | fx {EffectsText.Text.Replace('\n', ' ')}");
             }
         }
         if (_startup.ExitAfter > 0 && (now - _started).TotalSeconds >= _startup.ExitAfter && !_closing)

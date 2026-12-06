@@ -1,4 +1,5 @@
 using InterpolatIt.Core.Native;
+using InterpolatIt.Timing;
 
 namespace InterpolatIt.Core.Pipeline;
 
@@ -26,7 +27,8 @@ public sealed class RateMeter
         if (n < 2) return 0;
         double now = Qpc.Now;
         int inWindow = 0;
-        double oldest = now;
+        double newest = _times[(n - 1) & 511];
+        double oldest = newest;
         for (long i = n - 1; i >= Math.Max(0, n - 512); i--)
         {
             double t = _times[i & 511];
@@ -35,7 +37,7 @@ public sealed class RateMeter
             oldest = t;
         }
         if (inWindow < 2) return 0;
-        double span = now - oldest;
+        double span = newest - oldest;
         return span > 0 ? (inWindow - 1) / span : 0;
     }
 }
@@ -45,7 +47,8 @@ public sealed class EngineStats
 {
     public RateMeter Arrived { get; } = new();          // frames delivered by the capture
     public RateMeter Accepted { get; } = new();         // frames accepted into the source timeline
-    public RateMeter Presented { get; } = new();        // frames shown by the overlay
+    public RateMeter Presented { get; } = new();        // successful output presents
+    internal RateMeter Displayed { get; } = new();      // distinct display refreshes confirmed by DXGI
     public RateMeter Generated { get; } = new();        // interpolated frames rendered
 
     private long _duplicates, _offGrid, _minor, _late, _misses, _stale, _cuts, _reanchors;
@@ -81,12 +84,20 @@ public sealed class EngineStats
     internal void CountCut() => Interlocked.Increment(ref _cuts);
     internal void CountReanchor() => Interlocked.Increment(ref _reanchors);
 
-    /// <summary>Output rate the engine is aiming for (display refresh / refreshes per frame); 0 when idle.</summary>
+    /// <summary>Effective output rate the engine is aiming for; 0 when idle.</summary>
     public double TargetFps { get; internal set; }
+
+    /// <summary>Requested manual rate, or null when pacing uses a source multiplier.</summary>
+    public int? RequestedTargetFps { get; internal set; }
+
+    /// <summary>The measured display refresh rate is below the requested manual rate.</summary>
+    public bool TargetFpsLimited => RequestedTargetFps is int requested && RefreshHz > 0 &&
+        PacingPolicy.IsManualTargetLimited(requested, 1.0 / RefreshHz);
 
     /// <summary>Locked source rate, or the recent average while the cadence is free; 0 when unknown.</summary>
     public double SourceFps { get; internal set; }
 
+    /// <summary>Measured display refresh rate, or zero when no measurement is available.</summary>
     public double RefreshHz { get; internal set; }
     public double DelayMs { get; internal set; }
     public double InferenceMs { get; internal set; }
@@ -122,8 +133,22 @@ public sealed class EngineStats
     public int EnhanceWidth { get; internal set; }
     public int EnhanceHeight { get; internal set; }
 
-    /// <summary>Frames per second actually shown by the overlay.</summary>
-    public double ActualFps => Presented.Rate();
+    /// <summary>Frames are going through verified RTX VSR enlargement and projection to their window size.</summary>
+    public bool Upscaling { get; internal set; }
+    public string? UpscaleProblem { get; internal set; }
+    public double UpscaleMs { get; internal set; }
+    public int UpscaleInputWidth { get; internal set; }
+    public int UpscaleInputHeight { get; internal set; }
+    public int UpscaleWidth { get; internal set; }
+    public int UpscaleHeight { get; internal set; }
+
+    private volatile string? _cropStatus;
+
+    /// <summary>What the fullscreen presentation crop is applying or waiting for, if requested.</summary>
+    public string? CropStatus { get => _cropStatus; internal set => _cropStatus = value; }
+
+    /// <summary>Overlay frames per second observed in DXGI frame statistics, or zero without recent confirmation.</summary>
+    public double ActualFps => Displayed.Rate();
 
     /// <summary>One line with the counters that explain how a session is going (for logs).</summary>
     public string Diagnostics()
@@ -131,10 +156,13 @@ public sealed class EngineStats
         var invariant = System.Globalization.CultureInfo.InvariantCulture;
         string cleanUp = Enhancing ? string.Create(invariant, $" | clean-up {EnhanceMs:F1} ms at {EnhanceWidth}x{EnhanceHeight}")
             : EnhanceProblem is null ? "" : $" | clean-up not active: {EnhanceProblem}";
+        string upscale = Upscaling
+            ? string.Create(invariant, $" | RTX VSR {UpscaleInputWidth}x{UpscaleInputHeight} -> {UpscaleWidth}x{UpscaleHeight} -> window, {UpscaleMs:F1} ms")
+            : UpscaleProblem is null ? "" : $" | RTX VSR unavailable: {UpscaleProblem}";
         return string.Create(invariant,
-            $"{Width}x{Height} | per s: arrived {Arrived.Rate():F0} accepted {Accepted.Rate():F0} generated {Generated.Rate():F0} shown {Presented.Rate():F0} | " +
+            $"{Width}x{Height} | per s: arrived {Arrived.Rate():F0} accepted {Accepted.Rate():F0} generated {Generated.Rate():F0} presented {Presented.Rate():F0} shown {ActualFps:F0} | " +
             $"dropped: dup {Duplicates} off-grid {OffGridDropped} minor {MinorDropped} | late {LatePresents} stale {StaleDropped} miss {Misses} | " +
             $"cuts {SceneCuts} anchors {Reanchors} lock-failures {LockFailures} overlay-repairs {OverlayRepairs}{(LastOverlayProblem is null ? "" : $" ({LastOverlayProblem})")} | change {StrongChange:P0} | " +
-            $"{Model} {(CadenceLocked ? "locked" : "free")}{cleanUp}");
+            $"{Model} {(CadenceLocked ? "locked" : "free")}{cleanUp}{upscale}{(CropStatus is string crop ? " | " + crop : "")}");
     }
 }

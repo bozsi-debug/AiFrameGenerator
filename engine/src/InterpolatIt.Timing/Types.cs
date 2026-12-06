@@ -41,8 +41,9 @@ public enum PacingKind
 
 /// <param name="Factor">Stepped: the exact number of output frames per source frame (may differ from the
 /// requested multiplier when another whole number fits the display). Continuous: the requested multiplier.</param>
-/// <param name="RefreshesPerFrame">m: an output frame is shown every m-th display refresh.</param>
-public readonly record struct PacingMode(PacingKind Kind, int Factor, int RefreshesPerFrame);
+/// <param name="RefreshesPerFrame">Whole-number spacing between output slots. Zero for a manual target.</param>
+/// <param name="ManualTargetFps">Requested fixed rate, or null for a source multiplier.</param>
+public readonly record struct PacingMode(PacingKind Kind, int Factor, int RefreshesPerFrame, int? ManualTargetFps = null);
 
 public enum PlannedKind { Real, Interpolated }
 

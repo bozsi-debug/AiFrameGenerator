@@ -39,9 +39,10 @@ internal sealed class Presenter
     private const double EarliestPhase = 0.1;
 
     private readonly SessionContext _ctx;
-    private readonly (uint PresentId, long Planned)[] _presentRing = new (uint, long)[64];
+    private readonly (uint PresentId, long Planned, bool OverlayVisible)[] _presentRing = new (uint, long, bool)[64];
     private int _presentRingNext;
     private uint _lastStatPresentCount;
+    private double _lastDisplayedAt = double.NegativeInfinity;
     private readonly sbyte[] _lagWindow = new sbyte[40];
     private int _lagWindowNext, _lagWindowCount;
 
@@ -55,9 +56,23 @@ internal sealed class Presenter
         nint mmcss = Avrt.AvSetMmThreadCharacteristicsW("Games", ref taskIndex);
         using var timer = new HighResolutionTimer();
         WindowSwapChain? chain = null;
+        CropPresenter? crop = null;
         try
         {
+            if (ctx.Options.AspectCrop != AspectCropMode.Off || ctx.Options.RemoveBlackBars)
+            {
+                try
+                {
+                    crop = new CropPresenter(ctx.Gpu, ctx.Options.AspectCrop, ctx.Options.RemoveBlackBars);
+                    ctx.Stats.CropStatus = crop.Status;
+                }
+                catch (Exception e) when (e is InvalidOperationException or SharpGen.Runtime.SharpGenException)
+                {
+                    ctx.Stats.CropStatus = "Crop unavailable: " + e.Message;
+                }
+            }
             double period = ctx.Clock.Period;
+            bool measuredRefresh = ctx.Clock.HasMeasuredPeriod;
             long refresh = 0;
             double lastTick = double.NaN, lastPresent = double.NegativeInfinity;
             int presentsWhileCloaked = 0, timeouts = 0;
@@ -69,12 +84,22 @@ internal sealed class Presenter
                 if (!DisplayClock.WaitForTick(100))
                 {
                     // Display off, session locked or remote session: nothing can be shown. Do not spin.
-                    if (++timeouts > 5) { ctx.Overlay.SetCloaked(true); Thread.Sleep(50); }
+                    if (++timeouts > 5)
+                    {
+                        ctx.Overlay.SetCloaked(true);
+                        if (crop is not null)
+                        {
+                            crop.Reset("Crop waiting for presentation");
+                            ctx.Stats.CropStatus = crop.Status;
+                        }
+                        Thread.Sleep(50);
+                    }
                     continue;
                 }
                 timeouts = 0;
                 double tick = Qpc.Now;
-                long steps = double.IsNaN(lastTick) ? 1 : Math.Max(1, (long)Math.Round((tick - lastTick) / period));
+                long steps = !measuredRefresh || double.IsNaN(lastTick)
+                    ? 1 : Math.Max(1, (long)Math.Round((tick - lastTick) / period));
                 refresh += steps;
                 lastTick = tick;
                 int lag;
@@ -82,13 +107,14 @@ internal sealed class Presenter
                 {
                     ctx.Clock.Update(refresh, tick);
                     period = ctx.Clock.Period;
+                    measuredRefresh = ctx.Clock.HasMeasuredPeriod;
                     lag = ctx.Scheduler.Lag;
                 }
-                ctx.Stats.RefreshHz = 1.0 / period;
+                if (measuredRefresh) ctx.Stats.RefreshHz = 1.0 / period;
                 ctx.Stats.Lag = lag;
 
                 // ---- the target window ------------------------------------------------------------------
-                TargetState target = ctx.Tracker.Poll();
+                TargetState target = ctx.Tracker.Poll(checkFullscreen: crop is not null);
                 if (!target.Exists)
                 {
                     ctx.RequestStop("the target window was closed");
@@ -102,6 +128,11 @@ internal sealed class Presenter
                     if (!ctx.Overlay.IsCloaked) ctx.Overlay.SetCloaked(true);
                     presentsWhileCloaked = 0;
                     ctx.Queue.Clear();
+                    if (crop is not null)
+                    {
+                        crop.Reset("Crop waiting for presentation");
+                        ctx.Stats.CropStatus = crop.Status;
+                    }
                     Log(tick, refresh, "cloak", lag, 0, null, 0, 0, chain, period);
                     continue;
                 }
@@ -156,11 +187,15 @@ internal sealed class Presenter
                     uint presentId;
                     using (ctx.Gpu.UseContext())
                     {
-                        ctx.Gpu.Context.CopyResource(chain.BackBuffer, frame.Frame.Texture);
+                        if (crop is null) ctx.Gpu.Context.CopyResource(chain.BackBuffer, frame.Frame.Texture);
+                        else crop.Draw(chain, frame.Frame, target.IsFullscreen, tick);
                         ctx.DrawHud?.Invoke(chain);
                         chain.Present(ctx.SyncInterval);
                         presentId = chain.LastPresentCount;
+                        if (crop is not null && target.IsFullscreen && frame.Kind == PlannedKind.Real)
+                            crop.Sample(frame.Frame, frame.FrameA, tick);
                     }
+                    if (crop is not null && !ctx.Overlay.IsCloaked) ctx.Stats.CropStatus = crop.Status;
                     // The recording takes the frame itself (without the fps readout), stamped with the refresh
                     // it is shown on. While the overlay is still cloaked the window's own frames are what is on
                     // screen, and the pipeline records those. (Outside the context scope: the recorder has a lock
@@ -173,7 +208,7 @@ internal sealed class Presenter
                     int late = (int)(due - frame.Refresh);
                     if (late > 0) ctx.Stats.CountLate();
                     if (ctx.Overlay.IsCloaked) presentsWhileCloaked++;
-                    _presentRing[_presentRingNext] = (presentId, due);
+                    _presentRing[_presentRingNext] = (presentId, due, !ctx.Overlay.IsCloaked);
                     _presentRingNext = (_presentRingNext + 1) % _presentRing.Length;
                     Log(tick, refresh, "present", lag, late, frame, ctx.Queue.Count, presentId, chain, period);
                 }
@@ -191,6 +226,11 @@ internal sealed class Presenter
                         ctx.Overlay.SetCloaked(true);
                         presentsWhileCloaked = 0;
                         ctx.Stats.State = EngineState.Waiting;
+                        if (crop is not null)
+                        {
+                            crop.Reset("Crop waiting for presentation");
+                            ctx.Stats.CropStatus = crop.Status;
+                        }
                     }
                     Log(tick, refresh, had ? "size" : "none", lag, 0, null, ctx.Queue.Count, 0, chain, period);
                 }
@@ -222,6 +262,8 @@ internal sealed class Presenter
         finally
         {
             ctx.Overlay.SetCloaked(true);
+            if (crop is not null) ctx.Stats.CropStatus = null;
+            crop?.Dispose();
             chain?.Dispose();
             if (mmcss != 0) Avrt.AvRevertMmThreadCharacteristics(mmcss);
         }
@@ -244,11 +286,16 @@ internal sealed class Presenter
         if (hasStats && s.PresentCount != _lastStatPresentCount && s.SyncQPCTime != 0)
         {
             _lastStatPresentCount = s.PresentCount;
-            foreach (var (id, planned) in _presentRing)
+            foreach (var (id, planned, overlayVisible) in _presentRing)
             {
                 if (id != s.PresentCount || id == 0) continue;
                 // When did that present reach the screen, in our own refresh numbering?
                 double shownAt = syncTime + ((long)s.PresentRefreshCount - s.SyncRefreshCount) * period;
+                if (overlayVisible && shownAt - _lastDisplayedAt > 0.5 * period)
+                {
+                    ctx.Stats.Displayed.Mark(shownAt);
+                    _lastDisplayedAt = shownAt;
+                }
                 long shown;
                 lock (ctx.Timing) shown = ctx.Clock.CountAt(shownAt + 0.25 * period);
                 int delta = (int)(shown - planned);

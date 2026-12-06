@@ -8,6 +8,15 @@ public sealed class EngineOptions
     /// <summary>Requested multiplier: 2, 3 or 4. The output snaps to the nearest display-synchronous rate.</summary>
     public int Factor { get; init; } = 2;
 
+    /// <summary>Fixed output rate in frames per second, capped by the measured display rate. Null uses Factor.</summary>
+    public int? ManualTargetFps { get; init; }
+
+    public InterpolatIt.Core.Presentation.AspectCropMode AspectCrop { get; init; }
+    public bool RemoveBlackBars { get; init; }
+    public bool DetectSceneChanges { get; init; } = true;
+    public bool FilterDuplicates { get; init; } = true;
+    public bool AutomaticProfile { get; init; }
+
     /// <summary>Delay line without AI: every captured frame is shown unchanged a fixed number of refreshes later.
     /// Used to verify capture, overlay alignment and pacing in isolation.</summary>
     public bool Passthrough { get; init; }
@@ -35,6 +44,9 @@ public sealed class EngineOptions
     /// graphics driver's video enhancement before the in-between frames are made from it (see
     /// <see cref="Gpu.VideoEnhancer"/>). It can be switched while running.</summary>
     public bool Enhance { get; init; }
+
+    /// <summary>Use NVIDIA RTX Video Super Resolution to enlarge the video before fitting it to the output bounds.</summary>
+    public bool Upscale { get; init; }
 
     /// <summary>Recordings get the sound of the application the target window belongs to (not the rest of the
     /// system). When Windows will not capture it, the recording is made without sound.</summary>

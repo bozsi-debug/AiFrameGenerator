@@ -12,14 +12,17 @@ public sealed class VBlankClock
     private long _anchorCount;
     private double _anchorTime;
 
-    public VBlankClock(double nominalPeriod)
+    public VBlankClock(double nominalPeriod, bool hasMeasuredPeriod = false)
     {
         if (!(nominalPeriod > 0)) throw new ArgumentOutOfRangeException(nameof(nominalPeriod));
         Period = nominalPeriod;
+        HasMeasuredPeriod = hasMeasuredPeriod;
     }
 
     /// <summary>Seconds per refresh.</summary>
     public double Period { get; private set; }
+
+    public bool HasMeasuredPeriod { get; private set; }
 
     public bool HasSamples => _count > 0;
 
@@ -44,7 +47,11 @@ public sealed class VBlankClock
         if (dc >= 30)
         {
             double measured = (time - oldest.Time) / dc;
-            if (measured > Period * 0.8 && measured < Period * 1.25) Period = measured;
+            if (measured > 0 && (!HasMeasuredPeriod || (measured > Period * 0.8 && measured < Period * 1.25)))
+            {
+                Period = measured;
+                HasMeasuredPeriod = true;
+            }
         }
     }
 
@@ -60,6 +67,7 @@ public sealed class VBlankClock
     {
         Reset();
         Period = nominalPeriod;
+        HasMeasuredPeriod = false;
     }
 
     /// <summary>Time of vblank number <paramref name="refreshCount"/>.</summary>

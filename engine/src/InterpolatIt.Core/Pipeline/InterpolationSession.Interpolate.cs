@@ -62,11 +62,16 @@ public sealed partial class InterpolationSession
         };
 
         using var capture = new WgcCapture(ctx.Gpu, Options.TargetWindow);
-        // Sized for the scheduler's largest delay (FrameScheduler.MaxDelay, 125 ms): 15 generated frames can be
-        // waiting at 120 fps output, and a 60 fps source keeps 10 real frames alive.
-        using var store = new FrameStore(ctx.Gpu, realCapacity: 12, generatedCapacity: 16);
+        // Keep enough textures for the playback delay and the frames currently being processed.
+        // Use the display cap so a high request on a slower monitor does not enlarge the texture pool.
+        double initialRefresh = stats.RefreshHz;
+        int manualCapacity = Options.ManualTargetFps is int targetFps
+            ? (int)Math.Ceiling(Math.Min(targetFps, initialRefresh > 0 ? initialRefresh : targetFps) * ctx.Scheduler.MaxDelay) + 3 : 0;
+        using var store = new FrameStore(ctx.Gpu, realCapacity: Math.Max(12, manualCapacity),
+            generatedCapacity: Math.Max(16, manualCapacity));
         using var analyzer = new FrameAnalyzer(ctx.Gpu);
         using var synthesizer = new Synthesizer(ctx.Gpu);
+        using var upscaler = new UpscalePipeline(ctx);
         var estimator = new CadenceEstimator(ctx.Clock.Period);
         var plan = new List<PlannedFrame>(16);
         var sessions = new Dictionary<string, FlowSession>();      // per model, for the current inference size
@@ -94,9 +99,13 @@ public sealed partial class InterpolationSession
         double atDisplayRateSince = double.NaN, belowDisplayRateSince = double.NaN;
         (long, long) maskPair = (-1, -1);
         int dumped = 0;
-        double generation = 0.012;          // expected time from "frame in hand" to "first generated frame ready"
+        // The small Turing tier can start with less slack. The actual first-ready time updates this estimate.
+        double generation = Options.MaxInferencePixels <= InferenceSizing.Tiers[0] && chosen.Id == "rife-v4.6" ? 0.007 : 0.012;
         double inferenceMs = 0;
         int maxPixels = InferenceSizing.TierAtOrBelow(Options.MaxInferencePixels);
+        double nextBudgetCheck = Qpc.Now + 4;
+        long missedAtBudgetCheck = 0;
+        int configuredBudget = 0;
         int inferenceWidth = 0, inferenceHeight = 0;
         var changes = new ChangeProfile();
 
@@ -193,6 +202,7 @@ public sealed partial class InterpolationSession
             {
                 // Wake for every captured frame, and often enough to notice that the source has gone quiet.
                 WaitHandle.WaitAny(handles, (int)Math.Clamp(2500 * ctx.SourcePeriod, 30, 100));
+                upscaler.Synchronize();
                 if (capture.IsClosed) { ctx.RequestStop("the target window was closed"); break; }
 
                 while (!ctx.Stop.IsCancellationRequested && capture.TryAcquire(out CapturedFrame? frame))
@@ -201,10 +211,27 @@ public sealed partial class InterpolationSession
                     {
                         stats.Arrived.Mark();
                         int w = frame!.ContentWidth, h = frame.ContentHeight;
+                        double budgetTime = Qpc.Now;
+                        if (Options.AutomaticProfile && configuredBudget == maxPixels &&
+                            maxPixels > InferenceSizing.Tiers[0] && budgetTime >= nextBudgetCheck &&
+                            stats.State == EngineState.Interpolating && stats.SourceFps > 0)
+                        {
+                            long missed = stats.Misses + stats.LatePresents;
+                            double workPerSource = stats.InferenceMs * Math.Max(1, stats.TargetFps / stats.SourceFps - 1);
+                            if (missed - missedAtBudgetCheck >= 5 || workPerSource > 0.55 * 1000 / stats.SourceFps)
+                            {
+                                maxPixels = InferenceSizing.Lower(maxPixels);
+                                discardBefore = budgetTime;
+                                Trace($"automatic inference budget lowered to {maxPixels} pixels");
+                            }
+                            missedAtBudgetCheck = missed;
+                            nextBudgetCheck = budgetTime + 4;
+                        }
 
                         // ---- (re)configure for the window size ---------------------------------------------
-                        if (w != store.Width || h != store.Height)
+                        if (w != store.Width || h != store.Height || configuredBudget != maxPixels)
                         {
+                            configuredBudget = maxPixels;
                             ResetTimeline();
                             estimator.Reset();
                             accepted = 0;
@@ -264,7 +291,7 @@ public sealed partial class InterpolationSession
                         GpuFrame stored = store.StoreReal(frame, id);
                         FrameStats fs = analyzer.Analyze(stored.View, w, h, w, h, tensor!.Pointer);
                         if (Qpc.Now - analysisBegan > 0.025) Trace($"copy + analysis of frame {id} took {(Qpc.Now - analysisBegan) * 1000:F0} ms");
-                        if (fs.HasPrevious && fs.ChangedTiles == 0)
+                        if (Options.FilterDuplicates && fs.HasPrevious && fs.ChangedTiles == 0)
                         {
                             stats.CountDuplicate();
                             stored.Id = -1;                         // the slot can be reused at once
@@ -274,7 +301,7 @@ public sealed partial class InterpolationSession
                         if (ctx.Recorder is { } recorder && ctx.Overlay.IsCloaked) recorder.AddFrame(stored.Texture, w, h, frame.Time);
 
                         // A near-copy of the previous picture, or a blip in a corner (see ChangeProfile).
-                        if (fs.HasPrevious && changes.IsMinor(fs.StrongFraction))
+                        if (Options.FilterDuplicates && fs.HasPrevious && changes.IsMinor(fs.StrongFraction))
                         {
                             stats.CountMinor();
                             stored.Id = -1;
@@ -310,8 +337,9 @@ public sealed partial class InterpolationSession
                                   $"changed {fs.ChangedFraction:P1} strongly {fs.StrongFraction:P1}, accepted {accepted}");
                             lastAcceptedTime = time;
                         }
-                        bool cut = fs.HasPrevious && fs.Ssim < CutSsim;
+                        bool cut = Options.DetectSceneChanges && fs.HasPrevious && fs.Ssim < CutSsim;
                         if (cut) stats.CountCut();
+                        upscaler.Process(stored);
 
                         bool locked = stamp.Mode == CadenceMode.Locked;
                         double period = locked ? stamp.Period : estimator.MedianInterval;
@@ -340,6 +368,7 @@ public sealed partial class InterpolationSession
                         // (Nor while there is no period at all: right after a gap in the source the estimator has
                         // no interval yet, and a plan made with "not a number" asked for the other network.)
                         bool cadenceKnown = (locked || accepted >= FramesBeforeFreeMode) && period > 0;
+                        if (Options.ManualTargetFps.HasValue && stats.RefreshHz <= 0) { id++; continue; }
 
                         // ---- the network for this cadence, built on first need ------------------------------
                         if (flow is null)
@@ -347,7 +376,9 @@ public sealed partial class InterpolationSession
                             if (!cadenceKnown) { id++; continue; }
                             double refresh;
                             lock (ctx.Timing) refresh = ctx.Clock.Period;
-                            model = PacingPolicy.Select(period, refresh, Options.Factor, locked).Kind == PacingKind.Continuous ? anyTimestep : chosen;
+                            var initialPacing = PacingPolicy.Select(period, refresh, Options.Factor, locked,
+                                manualTargetFps: Options.ManualTargetFps);
+                            model = initialPacing.Kind == PacingKind.Continuous ? anyTimestep : chosen;
                             Trace($"cadence known ({(locked ? $"locked at {1 / period:F2} fps" : "free")}): preparing {model.Id}");
                             flow = SessionFor(model, inferenceWidth, inferenceHeight);      // seconds, the first time
                             flow.SubmitFrame(tensor.Pointer);
@@ -432,10 +463,12 @@ public sealed partial class InterpolationSession
                             stats.DelayMs = ctx.Scheduler.Delay * 1000;
                         }
                         double outputRate = PacingPolicy.OutputRate(mode, refreshPeriod);
-                        stats.TargetFps = outputRate;
-                        stats.Pacing = mode.Kind == PacingKind.Stepped
-                            ? $"x{mode.Factor} exact"
-                            : string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{outputRate * period:F2}x continuous");
+                        stats.TargetFps = stats.RefreshHz > 0 ? outputRate : 0;
+                        stats.Pacing = mode.ManualTargetFps is int requested
+                            ? $"Manual {requested} FPS"
+                            : mode.Kind == PacingKind.Stepped
+                                ? $"x{mode.Factor} exact"
+                                : string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{outputRate * period:F2}x continuous");
 
                         // ---- the model that suits this pacing ---------------------------------------------------
                         ModelInfo wanted = mode.Kind == PacingKind.Continuous ? anyTimestep : chosen;
@@ -465,8 +498,10 @@ public sealed partial class InterpolationSession
                         // Stepping aside (and coming back) makes the picture jump by the playback delay, so it is
                         // only done for a source that stays there: a second at the display's rate to step aside,
                         // half a second below it to come back.
-                        bool atDisplayRate = period > 0 && 1.0 / period >= 0.9 * outputRate;
-                        if (atDisplayRate)
+                        double bypassRate = mode.ManualTargetFps.HasValue
+                            ? outputRate - PacingPolicy.MaxSteppedSlipsPerSecond
+                            : 0.9 * outputRate;
+                        if (period > 0 && 1.0 / period >= bypassRate)
                         {
                             belowDisplayRateSince = double.NaN;
                             if (double.IsNaN(atDisplayRateSince)) atDisplayRateSince = now;
@@ -481,7 +516,7 @@ public sealed partial class InterpolationSession
                         if (bypassed)
                         {
                             stats.State = EngineState.Bypass;
-                            stats.Message = "the source already runs at the display's rate";
+                            stats.Message = "the source already reaches the output rate";
                             ctx.Queue.Clear();
                             id++;
                             continue;

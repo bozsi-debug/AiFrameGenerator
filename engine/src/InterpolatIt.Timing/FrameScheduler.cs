@@ -6,9 +6,10 @@ namespace InterpolatIt.Timing;
 /// <para>
 /// Planning happens when source frame B arrives, for the stretch between the previous frame A and B. Stepped
 /// mode counts slots (slot = v0 + ((tick - tick0) * N + k) * m), so phases never flip on timing jitter;
-/// continuous mode gives every m-th refresh the content time it stands for (time of refresh minus the playback
-/// delay D). A frame between A and B can only be made once B is here, so D is at least the interpolation
-/// window plus capture latency, generation time and the present lead.
+/// continuous mode gives each output refresh the content time it stands for (time of refresh minus the
+/// playback delay D). A manual target may alternate between adjacent whole-refresh spacings. A frame between
+/// A and B can only be made once B is here, so D is at least the interpolation window plus capture latency,
+/// generation time and the present lead.
 /// </para>
 /// </summary>
 public sealed class FrameScheduler
@@ -26,17 +27,22 @@ public sealed class FrameScheduler
     private long _tick0, _slot0, _nextIndex;
     // continuous
     private long _nextSlot;
-    private double _delayTarget;
+    private double _delayTarget, _manualSlotRemainder;
 
-    public FrameScheduler(VBlankClock clock, int factor, int lag = 2)
+    public FrameScheduler(VBlankClock clock, int factor, int lag = 2, int? manualTargetFps = null)
     {
+        if (manualTargetFps is int target)
+            ArgumentOutOfRangeException.ThrowIfNegativeOrZero(target);
         _clock = clock;
         Factor = factor;
         Lag = lag;
+        ManualTargetFps = manualTargetFps;
     }
 
     /// <summary>Requested multiplier N.</summary>
     public int Factor { get; set; }
+
+    public int? ManualTargetFps { get; }
 
     /// <summary>L: a frame presented during refresh interval u is the one on screen for refresh u + L. What a
     /// "refresh" is anchored to (the compositor's tick or the glass) is the caller's convention, as long as the
@@ -115,6 +121,9 @@ public sealed class FrameScheduler
 
     private PacingMode SelectMode(double period, bool locked)
     {
+        if (ManualTargetFps is int target)
+            return PacingPolicy.Select(period, _clock.Period, Factor, locked, manualTargetFps: target);
+
         // Keep the current slot spacing unless the exact value has clearly moved on: the measured periods wobble,
         // and 24 fps "x2" on 120 Hz sits exactly between two spacings (2.5 refreshes per output frame).
         // The band is lopsided on purpose. A slower output is only taken when the exact value is well past the
@@ -133,9 +142,10 @@ public sealed class FrameScheduler
     private void Reanchor(long frameId, in SourceStamp b, double period, double now, double generation, List<PlannedFrame> plan)
     {
         double p = _clock.Period;
-        int n = _mode.Factor, m = _mode.RefreshesPerFrame;
+        int n = _mode.Factor;
         bool hasPeriod = period > 0;
-        double window = _mode.Kind == PacingKind.Stepped ? period * (1.0 - 1.0 / n) : (hasPeriod ? period : m * p);
+        double window = _mode.Kind == PacingKind.Stepped ? period * (1.0 - 1.0 / n) :
+            (hasPeriod ? period : 1.0 / PacingPolicy.OutputRate(_mode, p));
         double capture = now - b.Time;      // not clamped: a capture API may deliver a frame ahead of its timestamp
         double minDelay = Math.Max(p, window + capture + Math.Max(0, generation) + Lead + Guard + 0.5 * p);
 
@@ -155,6 +165,7 @@ public sealed class FrameScheduler
             _nextSlot = _clock.FirstAtOrAfter(b.Time + minDelay);
             if (_lastPlanned != long.MinValue && _nextSlot <= _lastPlanned) _nextSlot = _lastPlanned + 1;
             Delay = _delayTarget = _clock.TimeOf(_nextSlot) - b.Time;
+            _manualSlotRemainder = 0.5;    // round each cumulative slot position to the closest refresh
         }
         _anchored = true;
         _slack.Clear();
@@ -183,13 +194,14 @@ public sealed class FrameScheduler
     private void PlanContinuous(long aId, in SourceStamp a, long bId, in SourceStamp b, bool cut, double period,
         bool locked, List<PlannedFrame> plan)
     {
-        int m = _mode.RefreshesPerFrame;
+        double outputPeriod = 1.0 / PacingPolicy.OutputRate(_mode, _clock.Period);
+        double spacing = _mode.ManualTargetFps.HasValue ? outputPeriod / _clock.Period : _mode.RefreshesPerFrame;
         double gap = b.Time - a.Time;
         double maxWindow = period > 0 ? (locked ? 1.25 : 1.5) * period : gap;
         double window = cut ? 0 : Math.Min(gap, maxWindow);     // only the last `window` before B is interpolated
 
         long v = _nextSlot;
-        for (; ; v += m)
+        for (; ; v += NextSlotSpacing(spacing))
         {
             double sigma = _clock.TimeOf(v) - Delay;            // content time this slot stands for
             if (sigma > b.Time + 1e-7) break;
@@ -204,8 +216,20 @@ public sealed class FrameScheduler
         _nextSlot = v;
 
         // Approach the target delay gradually: a jump would be visible as a time warp.
-        double step = 0.02 * m * _clock.Period;
+        double step = 0.02 * outputPeriod;
         Delay += Math.Clamp(_delayTarget - Delay, -step, step);
+    }
+
+    private int NextSlotSpacing(double spacing)
+    {
+        if (!_mode.ManualTargetFps.HasValue) return _mode.RefreshesPerFrame;
+
+        // Carry only the fractional part so the long-run rate matches the request even when the display
+        // cannot show all the output frames at equal intervals. At the display limit spacing is one.
+        double withRemainder = spacing + _manualSlotRemainder;
+        int whole = Math.Max(1, (int)Math.Floor(withRemainder + 1e-9));
+        _manualSlotRemainder = withRemainder - whole;
+        return whole;
     }
 
     private void Emit(List<PlannedFrame> plan, long refresh, PlannedKind kind, long a, long b, float t, double contentTime)

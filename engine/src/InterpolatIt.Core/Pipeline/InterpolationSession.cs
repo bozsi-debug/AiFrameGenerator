@@ -103,6 +103,8 @@ public sealed partial class InterpolationSession : IDisposable
     private InterpolationSession(EngineOptions options)
     {
         Options = options;
+        if (options.ManualTargetFps is int targetFps && !PacingPolicy.ManualTargetFpsOptions.Contains(targetFps))
+            throw new ArgumentOutOfRangeException(nameof(options), "Choose a supported manual frame rate.");
         nint hwnd = options.TargetWindow;
         var tracker = new WindowTracker(hwnd);
         TargetState target = tracker.Poll();
@@ -111,7 +113,13 @@ public sealed partial class InterpolationSession : IDisposable
         if (target.Bounds.IsEmpty) throw new InvalidOperationException("The target window has no visible area.");
 
         Kernel32.OptOutOfPowerThrottling();
-        double refreshPeriod = DisplayClock.MeasureRefreshPeriod();
+        double refreshPeriod = DisplayClock.MeasureRefreshPeriod(out bool measuredRefresh);
+        var clock = new VBlankClock(refreshPeriod, measuredRefresh);
+        // The presenter keeps verifying the measured lag with DXGI frame statistics.
+        var scheduler = new FrameScheduler(clock, options.Factor, lag: 2, manualTargetFps: options.ManualTargetFps)
+        {
+            Phase = Math.Clamp(options.PresentPhase, 0.05, 0.95),
+        };
         var gpu = GpuDevice.Create(requireNvidia: options.RequireNvidia);
         string gpuPriority = options.RaiseGpuPriority ? gpu.RaiseSchedulingPriority() : "not raised";
         OverlayWindow overlay;
@@ -124,7 +132,6 @@ public sealed partial class InterpolationSession : IDisposable
             gpu.Dispose();
             throw;
         }
-        var clock = new VBlankClock(refreshPeriod);
         if (options.PacingLogPath is not null) _log = new PacingLog(options.PacingLogPath);
         _ctx = new SessionContext
         {
@@ -133,13 +140,13 @@ public sealed partial class InterpolationSession : IDisposable
             Overlay = overlay,
             Tracker = tracker,
             Clock = clock,
-            // Present-to-glass lag: a present made in interval r is reported as shown at refresh r + 2 while DWM
-            // composes the overlay (measured; the presenter keeps verifying it with frame statistics).
-            Scheduler = new FrameScheduler(clock, options.Factor, lag: 2)
+            Scheduler = scheduler,
+            Stats = new EngineStats
             {
-                Phase = Math.Clamp(options.PresentPhase, 0.05, 0.95),
+                RefreshHz = measuredRefresh ? 1.0 / refreshPeriod : 0,
+                RequestedTargetFps = options.ManualTargetFps,
+                GpuPriority = gpuPriority,
             },
-            Stats = new EngineStats { RefreshHz = 1.0 / refreshPeriod, GpuPriority = gpuPriority },
             Log = _log,
             Phase = Math.Clamp(options.PresentPhase, 0.05, 0.95),
             SyncInterval = (uint)Math.Clamp(options.SyncInterval, 0, 1),
@@ -147,6 +154,7 @@ public sealed partial class InterpolationSession : IDisposable
         };
         _ctx.Enabled = options.StartEnabled;
         _ctx.Enhance = options.Enhance;
+        _ctx.Upscale = options.Upscale;
         HudVisible = options.ShowHud;
         _hud = new Hud(gpu);
         _ctx.DrawHud = DrawHud;
@@ -221,6 +229,7 @@ public sealed partial class InterpolationSession : IDisposable
         var ctx = _ctx;
         using var capture = new WgcCapture(ctx.Gpu, Options.TargetWindow);
         using var store = new FrameStore(ctx.Gpu, realCapacity: 8, generatedCapacity: 1);
+        using var upscaler = new UpscalePipeline(ctx);
         WaitHandle[] handles = [capture.FrameSignal, ctx.Stop.Token.WaitHandle];
         long id = 0;
         double lastTime = double.NaN;
@@ -230,8 +239,9 @@ public sealed partial class InterpolationSession : IDisposable
         while (!ctx.Stop.IsCancellationRequested)
         {
             WaitHandle.WaitAny(handles, 100);
+            upscaler.Synchronize();
             if (capture.IsClosed) { ctx.RequestStop("the target window was closed"); break; }
-            while (capture.TryAcquire(out CapturedFrame? frame))
+            while (!ctx.Stop.IsCancellationRequested && capture.TryAcquire(out CapturedFrame? frame))
             {
                 using (frame)
                 {
@@ -249,12 +259,15 @@ public sealed partial class InterpolationSession : IDisposable
                     }
                     GpuFrame stored = store.StoreReal(frame, id);
                     if (ctx.Recorder is { } recorder && ctx.Overlay.IsCloaked) recorder.AddFrame(stored.Texture, w, h, frame.Time);
+                    bool upscaled = upscaler.Process(stored);
+                    if (Qpc.Now - frame.Time > 0.1) continue;  // never display a frame from before the warm-up
                     long refresh;
-                    double period;
                     lock (ctx.Timing)
                     {
-                        period = ctx.Clock.Period;
-                        refresh = GlassRefresh(ctx.Clock, frame.Time) + PassthroughDelay;
+                        int delay = PassthroughDelay + (upscaled ? 2 : 0);
+                        refresh = GlassRefresh(ctx.Clock, frame.Time) + delay;
+                        if (upscaled) refresh = Math.Max(refresh, ctx.Clock.CountAt(Qpc.Now) + ctx.Scheduler.Lag + 1);
+                        ctx.Stats.DelayMs = Math.Max(0, ctx.Clock.TimeOf(refresh) - frame.Time) * 1000;
                     }
                     ctx.Queue.Enqueue(new QueuedFrame(refresh, stored, PlannedKind.Real, id, id, 0f));
                     ctx.Stats.Accepted.Mark();
@@ -264,7 +277,6 @@ public sealed partial class InterpolationSession : IDisposable
                         ctx.Stats.SourceFps = 1.0 / ctx.SourcePeriod;
                     }
                     ctx.Stats.TargetFps = ctx.Stats.SourceFps;
-                    ctx.Stats.DelayMs = PassthroughDelay * period * 1000;
                     lastTime = frame.Time;
                     id++;
                 }

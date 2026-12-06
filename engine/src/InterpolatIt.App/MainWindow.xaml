@@ -1,7 +1,7 @@
 <Window x:Class="InterpolatIt.App.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="AI Video Frame Generation" Width="560" SizeToContent="Height" ResizeMode="CanMinimize"
+        Title="AI Video Frame Generation" Width="610" SizeToContent="Height" ResizeMode="CanMinimize"
         Background="#14191A" Foreground="#E7EFE9" WindowStartupLocation="CenterScreen">
     <StackPanel Margin="24">
         <TextBlock Text="AI Video Frame Generation" FontSize="26" FontWeight="SemiBold"/>
@@ -13,6 +13,20 @@
         </DockPanel>
 
         <UniformGrid x:Name="OptionsGrid" Columns="2" Margin="0,18,0,0">
+            <StackPanel Margin="0,0,8,12">
+                <TextBlock Text="Output cadence" FontWeight="SemiBold" Margin="0,0,0,6"/>
+                <ComboBox x:Name="TargetList" AutomationProperties.Name="Output cadence"
+                          SelectionChanged="Option_Changed"/>
+            </StackPanel>
+            <StackPanel Margin="8,0,0,12">
+                <TextBlock Text="Automatic multiplier" FontWeight="SemiBold" Margin="0,0,0,6"/>
+                <ComboBox x:Name="FactorList" AutomationProperties.Name="Automatic multiplier"
+                          SelectedIndex="0" SelectionChanged="Option_Changed">
+                    <ComboBoxItem Content="2×" Tag="2"/>
+                    <ComboBoxItem Content="3×" Tag="3"/>
+                    <ComboBoxItem Content="4×" Tag="4"/>
+                </ComboBox>
+            </StackPanel>
             <StackPanel Margin="0,0,8,0">
                 <TextBlock Text="RIFE model" FontWeight="SemiBold" Margin="0,0,0,6"/>
                 <ComboBox x:Name="ModelList" AutomationProperties.Name="RIFE model" SelectedIndex="0"
@@ -25,11 +39,41 @@
                 <TextBlock Text="Performance profile" FontWeight="SemiBold" Margin="0,0,0,6"/>
                 <ComboBox x:Name="ProfileList" AutomationProperties.Name="Performance profile" SelectedIndex="0"
                           SelectionChanged="Option_Changed">
+                    <ComboBoxItem Content="Automatic" Tag="auto"/>
                     <ComboBoxItem Content="Performance" Tag="performance"/>
                     <ComboBoxItem Content="Balanced" Tag="balanced"/>
                     <ComboBoxItem Content="Quality" Tag="quality"/>
                 </ComboBox>
             </StackPanel>
+        </UniformGrid>
+        <UniformGrid x:Name="PictureGrid" Columns="2" Margin="0,14,0,0">
+            <StackPanel Margin="0,0,8,0">
+                <TextBlock Text="Fullscreen crop" FontWeight="SemiBold" Margin="0,0,0,6"/>
+                <ComboBox x:Name="AspectList" AutomationProperties.Name="Fullscreen crop" SelectedIndex="0"
+                          SelectionChanged="Option_Changed">
+                    <ComboBoxItem Content="Original" Tag="Off"/>
+                    <ComboBoxItem Content="21:9" Tag="Ultrawide21By9"/>
+                    <ComboBoxItem Content="2.35:1" Tag="Cinema235"/>
+                    <ComboBoxItem Content="2.39:1" Tag="Cinema239"/>
+                </ComboBox>
+            </StackPanel>
+            <StackPanel Margin="8,0,0,0">
+                <CheckBox x:Name="BlackBarsSwitch" Content="Remove black bars automatically"
+                          Margin="0,18,0,0" Checked="Option_Changed" Unchecked="Option_Changed"/>
+            </StackPanel>
+        </UniformGrid>
+        <UniformGrid x:Name="FilterGrid" Columns="2" Margin="0,10,0,0">
+            <CheckBox x:Name="SceneSwitch" Content="Detect scene changes" IsChecked="True"
+                      Checked="Option_Changed" Unchecked="Option_Changed"/>
+            <CheckBox x:Name="DuplicateSwitch" Content="Filter duplicate frames" IsChecked="True"
+                      Checked="Option_Changed" Unchecked="Option_Changed"/>
+        </UniformGrid>
+        <UniformGrid x:Name="FeatureGrid" Columns="2" Margin="0,10,0,0">
+            <CheckBox x:Name="FrameGenerationSwitch" Content="RIFE frame generation" IsChecked="True"
+                      Checked="Feature_Changed" Unchecked="Feature_Changed"/>
+            <CheckBox x:Name="UpscaleSwitch" Content="AI upscaling (NVIDIA RTX Video)"
+                      Checked="Feature_Changed" Unchecked="Feature_Changed"
+                      ToolTip="Requires RTX Video Super Resolution to be active in the NVIDIA driver."/>
         </UniformGrid>
 
         <Button x:Name="ToggleButton" Content="Turn Frame Generation on" HorizontalAlignment="Stretch"
@@ -55,7 +99,8 @@
                     </StackPanel>
                 </UniformGrid>
                 <TextBlock x:Name="DetailText" TextWrapping="Wrap" Foreground="#A5B6AD"
-                           Text="Select a window to begin 2× interpolation."/>
+                           Text="Select a window to begin."/>
+                <TextBlock x:Name="EffectsText" TextWrapping="Wrap" Foreground="#A5B6AD" Margin="0,6,0,0"/>
                 <TextBlock x:Name="GpuText" TextWrapping="Wrap" Foreground="#A5B6AD" Margin="0,6,0,0"/>
             </StackPanel>
         </Border>

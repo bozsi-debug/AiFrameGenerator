@@ -8,7 +8,11 @@ namespace InterpolatIt.Core.Gpu;
 /// <param name="Engaged">The driver changed the picture when it was asked to enhance it.</param>
 /// <param name="ChangedShare">Share of the pixels that differ by more than 2/255 from the plain conversion.</param>
 /// <param name="Milliseconds">Time of one enhanced conversion on an otherwise idle GPU (median of a few).</param>
-public readonly record struct EnhancerCheck(bool Engaged, double ChangedShare, double Milliseconds);
+public readonly record struct EnhancerCheck(bool Engaged, double ChangedShare, double Milliseconds)
+{
+    /// <summary>Changed pixel share after the enlarged image is mapped to the original window size.</summary>
+    public double? ProjectedChangedShare { get; init; }
+}
 
 /// <summary>
 /// The graphics driver's own clean-up of compressed video ("RTX Video Super Resolution" on NVIDIA cards): one
@@ -75,10 +79,13 @@ public sealed unsafe class VideoEnhancer : IDisposable
         }
     }
 
-    private Stage? _shrink, _enhance;       // source -> work size (only for pictures the driver does not take), work size -> output
+    private Stage? _shrink, _enhance, _projection;
     private ID3D11Texture2D[] _work = [], _outputs = [];
     private ID3D11VideoProcessorOutputView[] _workTargets = [], _outputTargets = [];
     private ID3D11VideoProcessorInputView[] _workInputs = [];
+    private ID3D11Texture2D? _projected;
+    private ID3D11VideoProcessorOutputView? _projectionTarget;
+    private ID3D11VideoProcessorInputView[] _projectionInputs = [];
     private readonly Dictionary<nint, ID3D11VideoProcessorInputView> _sourceViews = [];
     private readonly VideoProcessorStream[] _stream = new VideoProcessorStream[1];
     private int _turn;
@@ -145,9 +152,14 @@ public sealed unsafe class VideoEnhancer : IDisposable
     /// <summary>(Re)creates the video processors and their textures: pictures of the source size go in, enhanced
     /// pictures of the output size come out.</summary>
     public void Configure(int sourceWidth, int sourceHeight, int outputWidth, int outputHeight)
+        => Configure(sourceWidth, sourceHeight, outputWidth, outputHeight, projectToSource: false);
+
+    internal void Configure(int sourceWidth, int sourceHeight, int outputWidth, int outputHeight, bool projectToSource)
     {
         if (_enhance is not null && sourceWidth == SourceWidth && sourceHeight == SourceHeight
-            && outputWidth == OutputWidth && outputHeight == OutputHeight) return;
+            && outputWidth == OutputWidth && outputHeight == OutputHeight && projectToSource == (_projection is not null)) return;
+        if (projectToSource && (outputWidth <= sourceWidth || outputHeight <= sourceHeight))
+            throw new ArgumentException("Projected upscaling requires a larger intermediate output.");
         using (_gpu.UseContext())
         {
             Release();
@@ -158,7 +170,8 @@ public sealed unsafe class VideoEnhancer : IDisposable
             OutputHeight = outputHeight;
 
             _enhance = NewStage(InputWidth, InputHeight, outputWidth, outputHeight);
-            Request(_enhance, true);
+            var request = Request(_enhance, true);
+            if (projectToSource) request.CheckError();
             bool shrinking = InputWidth != sourceWidth || InputHeight != sourceHeight;
             if (shrinking)
             {
@@ -184,6 +197,16 @@ public sealed unsafe class VideoEnhancer : IDisposable
             {
                 _outputs[i] = NewTexture(outputWidth, outputHeight);
                 _outputTargets[i] = OutputView(_outputs[i], _enhance);
+            }
+            if (projectToSource)
+            {
+                _projection = NewStage(outputWidth, outputHeight, sourceWidth, sourceHeight);
+                Request(_projection, false).CheckError();
+                _projected = NewTexture(sourceWidth, sourceHeight);
+                _projectionTarget = OutputView(_projected, _projection);
+                _projectionInputs = new ID3D11VideoProcessorInputView[Lanes];
+                for (int i = 0; i < Lanes; i++)
+                    _projectionInputs[i] = InputView(_outputs[i], _projection);
             }
         }
     }
@@ -214,7 +237,13 @@ public sealed unsafe class VideoEnhancer : IDisposable
             Usage = VideoUsage.PlaybackNormal,
         };
         var enumerator = _videoDevice.CreateVideoProcessorEnumerator(content);
-        var processor = _videoDevice.CreateVideoProcessor(enumerator, 0);
+        ID3D11VideoProcessor processor;
+        try { processor = _videoDevice.CreateVideoProcessor(enumerator, 0); }
+        catch
+        {
+            enumerator.Dispose();
+            throw;
+        }
 
         // Window captures are full-range sRGB, and so is what goes back to the screen.
         _videoContext1.VideoProcessorSetStreamColorSpace1(processor, 0, ColorSpaceType.RgbFullG22NoneP709);
@@ -228,12 +257,11 @@ public sealed unsafe class VideoEnhancer : IDisposable
     }
 
     /// <summary>Asks the driver to enhance a stage's conversions, or to convert plainly.</summary>
-    private void Request(Stage stage, bool enhance)
+    private SharpGen.Runtime.Result Request(Stage stage, bool enhance)
     {
-        // The result says nothing about what the driver will do with it (see the class comment), so it is not
-        // looked at: a driver that does not know the extension refuses it, and Check() then finds no difference.
+        // Success confirms the driver accepted the request. Check() measures whether it changed the image.
         uint* request = stackalloc uint[3] { NvidiaVersion, NvidiaSuperResolution, enhance ? 1u : 0u };
-        _ = _videoContext.VideoProcessorSetStreamExtension(stage.Processor, 0, NvidiaExtension, 3 * sizeof(uint), (nint)request);
+        return _videoContext.VideoProcessorSetStreamExtension(stage.Processor, 0, NvidiaExtension, 3 * sizeof(uint), (nint)request);
     }
 
     private void Convert(Stage stage, ID3D11VideoProcessorInputView from, ID3D11VideoProcessorOutputView to)
@@ -278,20 +306,36 @@ public sealed unsafe class VideoEnhancer : IDisposable
         if (_enhance is null) throw new InvalidOperationException("Configure must be called first.");
         using (_gpu.UseContext())
         {
-            _turn = (_turn + 1) % Lanes;
-            var from = SourceView(source);
-            if (_shrink is not null)
-            {
-                Convert(_shrink, from, _workTargets[_turn]);
-                Convert(_enhance, _workInputs[_turn], _outputTargets[_turn]);
-            }
-            else
-            {
-                Convert(_enhance, from, _outputTargets[_turn]);
-            }
+            ConvertSource(source);
             _gpu.Context.CopySubresourceRegion(destination, 0, 0, 0, 0, _outputs[_turn], 0,
                 new Vortice.Mathematics.Box(0, 0, 0, OutputWidth, OutputHeight, 1));
         }
+    }
+
+    private void ConvertSource(ID3D11Texture2D source)
+    {
+        _turn = (_turn + 1) % Lanes;
+        var from = SourceView(source);
+        if (_shrink is not null)
+        {
+            Convert(_shrink, from, _workTargets[_turn]);
+            from = _workInputs[_turn];
+        }
+        Convert(_enhance!, from, _outputTargets[_turn]);
+    }
+
+    /// <summary>Upscales and projects the result before replacing the original window-sized frame.</summary>
+    internal void ProcessProjected(ID3D11Texture2D frame)
+    {
+        if (_projection is null) throw new InvalidOperationException("Configure projected upscaling first.");
+        using (_gpu.UseContext())
+        {
+            ConvertSource(frame);
+            Convert(_projection, _projectionInputs[_turn], _projectionTarget!);
+        }
+        // The captured frame can only be replaced after the driver's asynchronous input read completes.
+        _gpu.WaitForGpu();
+        using (_gpu.UseContext()) _gpu.Context.CopyResource(frame, _projected!);
     }
 
     /// <summary>
@@ -308,9 +352,16 @@ public sealed unsafe class VideoEnhancer : IDisposable
             fixed (byte* p = picture)
                 _gpu.Context.UpdateSubresource(_work[0], 0, null, (nint)p, (uint)(InputWidth * 4), (uint)picture.Length);
         }
-        byte[] plain = ConvertTestPicture(enhance: false, rounds: 1, out _);
-        byte[] enhanced = ConvertTestPicture(enhance: true, rounds: 8, out double milliseconds);
+        var plain = ConvertTestPicture(enhance: false, rounds: 1, out _);
+        var enhanced = ConvertTestPicture(enhance: true, rounds: 8, out double milliseconds);
+        double share = ChangedShare(plain.Output, enhanced.Output);
+        double? projectedShare = plain.Projected is null ? null : ChangedShare(plain.Projected, enhanced.Projected!);
+        bool engaged = share > EngagedShare && (projectedShare is null || projectedShare > EngagedShare);
+        return new EnhancerCheck(engaged, share, milliseconds) { ProjectedChangedShare = projectedShare };
+    }
 
+    private static double ChangedShare(byte[] plain, byte[] enhanced)
+    {
         long changed = 0;
         for (int i = 0; i < plain.Length; i += 4)
         {
@@ -318,12 +369,11 @@ public sealed unsafe class VideoEnhancer : IDisposable
                 Math.Max(Math.Abs(plain[i + 1] - enhanced[i + 1]), Math.Abs(plain[i + 2] - enhanced[i + 2])));
             if (d > 2) changed++;
         }
-        double share = changed / (plain.Length / 4.0);
-        return new EnhancerCheck(share > EngagedShare, share, milliseconds);
+        return changed / (plain.Length / 4.0);
     }
 
     /// <summary>Converts the test picture (in the first work texture); the time is the median of the later rounds.</summary>
-    private byte[] ConvertTestPicture(bool enhance, int rounds, out double milliseconds)
+    private (byte[] Output, byte[]? Projected) ConvertTestPicture(bool enhance, int rounds, out double milliseconds)
     {
         var times = new List<double>(rounds);
         for (int i = 0; i < rounds; i++)
@@ -331,8 +381,13 @@ public sealed unsafe class VideoEnhancer : IDisposable
             long t0 = Stopwatch.GetTimestamp();
             using (_gpu.UseContext())
             {
-                if (i == 0) Request(_enhance!, enhance);
+                if (i == 0)
+                {
+                    var request = Request(_enhance!, enhance);
+                    if (_projection is not null) request.CheckError();
+                }
                 Convert(_enhance!, _workInputs[0], _outputTargets[0]);
+                if (_projection is not null) Convert(_projection, _projectionInputs[0], _projectionTarget!);
             }
             _gpu.WaitForGpu();
             if (i >= rounds / 2) times.Add(Stopwatch.GetElapsedTime(t0).TotalMilliseconds);     // the first ones warm up
@@ -340,8 +395,8 @@ public sealed unsafe class VideoEnhancer : IDisposable
         times.Sort();
         milliseconds = times[times.Count / 2];
         byte[] result = _gpu.ReadBack(_outputs[0], OutputWidth, OutputHeight);
-        using (_gpu.UseContext()) Request(_enhance!, true);
-        return result;
+        byte[]? projected = _projected is null ? null : _gpu.ReadBack(_projected, SourceWidth, SourceHeight);
+        return (result, projected);
     }
 
     /// <summary>
@@ -400,11 +455,17 @@ public sealed unsafe class VideoEnhancer : IDisposable
     private void Release()
     {
         ForgetSources();
-        foreach (var view in _workTargets) view.Dispose();
-        foreach (var view in _workInputs) view.Dispose();
-        foreach (var view in _outputTargets) view.Dispose();
-        foreach (var texture in _work) texture.Dispose();
-        foreach (var texture in _outputs) texture.Dispose();
+        foreach (var view in _projectionInputs) view?.Dispose();
+        _projectionTarget?.Dispose();
+        _projected?.Dispose();
+        foreach (var view in _workTargets) view?.Dispose();
+        foreach (var view in _workInputs) view?.Dispose();
+        foreach (var view in _outputTargets) view?.Dispose();
+        foreach (var texture in _work) texture?.Dispose();
+        foreach (var texture in _outputs) texture?.Dispose();
+        _projectionInputs = [];
+        _projectionTarget = null;
+        _projected = null;
         _workTargets = [];
         _workInputs = [];
         _outputTargets = [];
@@ -412,8 +473,10 @@ public sealed unsafe class VideoEnhancer : IDisposable
         _outputs = [];
         _shrink?.Dispose();
         _enhance?.Dispose();
+        _projection?.Dispose();
         _shrink = null;
         _enhance = null;
+        _projection = null;
     }
 
     public void Dispose()

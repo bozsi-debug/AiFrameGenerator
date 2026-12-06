@@ -84,6 +84,7 @@ public sealed class WgcCapture : IDisposable
     private readonly Direct3D11CaptureFramePool _pool;          // finalises them, capture stops without an error
     private readonly GraphicsCaptureSession _session;
     private readonly AutoResetEvent _frameSignal = new(false);
+    private readonly Lock _callbackGate = new();
     private SizeInt32 _poolSize;
     private bool _dirtyRegions;
     private long _arrived;
@@ -120,15 +121,11 @@ public sealed class WgcCapture : IDisposable
         nint itemPointer = interop.CreateForWindow(hwnd, in IidGraphicsCaptureItem);
         try { _item = GraphicsCaptureItem.FromAbi(itemPointer); }
         finally { Marshal.Release(itemPointer); }
-        _item.Closed += (_, _) => { _closed = true; _frameSignal.Set(); };
+        _item.Closed += OnClosed;
 
         _poolSize = _item.Size;
         _pool = Direct3D11CaptureFramePool.CreateFreeThreaded(_winrtDevice, DirectXPixelFormat.B8G8R8A8UIntNormalized, PoolBuffers, _poolSize);
-        _pool.FrameArrived += (_, _) =>
-        {
-            Interlocked.Increment(ref _arrived);
-            _frameSignal.Set();
-        };
+        _pool.FrameArrived += OnFrameArrived;
 
         _session = _pool.CreateCaptureSession(_item);
         _session.IsCursorCaptureEnabled = false;        // the real cursor stays crisp above the click-through overlay
@@ -199,11 +196,33 @@ public sealed class WgcCapture : IDisposable
 
     public void Dispose()
     {
-        _closed = true;
+        lock (_callbackGate) _closed = true;
+        _item.Closed -= OnClosed;
+        _pool.FrameArrived -= OnFrameArrived;
         try { _session.Dispose(); } catch (COMException) { }
         try { _pool.Dispose(); } catch (COMException) { }
         _winrtDevice.Dispose();
         _frameSignal.Set();
         _frameSignal.Dispose();
+    }
+
+    private void OnClosed(GraphicsCaptureItem sender, object args)
+    {
+        lock (_callbackGate)
+        {
+            if (_closed) return;
+            _closed = true;
+            _frameSignal.Set();
+        }
+    }
+
+    private void OnFrameArrived(Direct3D11CaptureFramePool sender, object args)
+    {
+        lock (_callbackGate)
+        {
+            if (_closed) return;
+            Interlocked.Increment(ref _arrived);
+            _frameSignal.Set();
+        }
     }
 }

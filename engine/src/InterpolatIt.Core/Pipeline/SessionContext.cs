@@ -38,6 +38,9 @@ internal sealed class SessionContext
     /// <summary>User switch: clean up compressed video (the driver's enhancement) before interpolating.</summary>
     public volatile bool Enhance;
 
+    /// <summary>User switch for the independently selectable NVIDIA video upscaling stage.</summary>
+    public volatile bool Upscale;
+
     /// <summary>Size of the picture currently being captured; the overlay only shows frames of this size.</summary>
     public volatile int ContentWidth, ContentHeight;
 
