@@ -48,3 +48,14 @@ The replacement is the existing pacing rule and was left unchanged. Most version
 5. **Reach.** Windows 11 24H2 is required. Only one graphics card has been tested.
 6. **Identity.** Name, icon and store texts need a check. The window icon is still the one of Interpolate-it.
 7. **Later work.** The optimizer button and the 30 or 60 minute live test are not started.
+
+## Live check
+
+A film in Comet at 200 FPS with RIFE 4.6 and TensorRT on 2026-12-07, same build and session, different scenes.
+
+| Filter duplicate frames | Time | Displayed FPS | Inference | Delay | Late, dropped or missed |
+|---|---|---|---|---|---|
+| on (default) | 287 s | mean 195.6, minimum 153 | 2.3 ms | 59 ms | 1512 (5.3 per second) |
+| off | 186 s | mean 199.1, minimum 192 | 2.3 ms | 57 ms | 81 (0.4 per second) |
+
+The filter takes real film frames for repeats in calm scenes. Its default should change, or the filter be corrected, before a release. The pacing code is the same as in the previous build.
