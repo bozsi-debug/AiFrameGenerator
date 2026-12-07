@@ -25,7 +25,7 @@
                 <ComboBox x:Name="EngineList" AutomationProperties.Name="AI engine" SelectedIndex="0"
                           SelectionChanged="Gpu_Changed">
                     <ComboBoxItem Content="Automatic" Tag="auto"/>
-                    <ComboBoxItem Content="TensorRT (NVIDIA)" Tag="tensorrt"/>
+                    <ComboBoxItem x:Name="TensorRtItem" Content="TensorRT (NVIDIA RTX)" Tag="tensorrt"/>
                     <ComboBoxItem Content="DirectML (any graphics card)" Tag="dml"/>
                 </ComboBox>
             </StackPanel>
@@ -51,11 +51,23 @@
                 </ComboBox>
             </StackPanel>
             <StackPanel Margin="0,0,8,0">
-                <TextBlock Text="RIFE model" FontWeight="SemiBold" Margin="0,0,0,6"/>
-                <ComboBox x:Name="ModelList" AutomationProperties.Name="RIFE model" SelectedIndex="0"
-                          SelectionChanged="Option_Changed">
-                    <ComboBoxItem Content="RIFE 4.6" Tag="rife-v4.6"/>
-                    <ComboBoxItem Content="RIFE 4.25" Tag="rife-v4.25"/>
+                <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+                    <TextBlock Text="RIFE model" FontWeight="SemiBold"/>
+                    <TextBlock x:Name="ModelInfoIcon" Text="&#xE946;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="14"
+                               Foreground="#94DF52" Margin="8,2,0,0" Background="Transparent" ToolTipService.InitialShowDelay="150"
+                               AutomationProperties.Name="About this model"/>
+                </StackPanel>
+                <ComboBox x:Name="ModelList" AutomationProperties.Name="RIFE model" SelectionChanged="Model_Changed">
+                    <ComboBox.ItemTemplate>
+                        <DataTemplate>
+                            <StackPanel Orientation="Horizontal" Background="Transparent">
+                                <TextBlock Text="{Binding Label}" MinWidth="110"/>
+                                <TextBlock Text="&#xE946;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="13"
+                                           Margin="8,2,0,0" Background="Transparent" ToolTip="{Binding Tip}"
+                                           ToolTipService.InitialShowDelay="150" ToolTipService.ShowOnDisabled="True"/>
+                            </StackPanel>
+                        </DataTemplate>
+                    </ComboBox.ItemTemplate>
                 </ComboBox>
             </StackPanel>
             <StackPanel Margin="8,0,0,0">
@@ -69,6 +81,7 @@
                 </ComboBox>
             </StackPanel>
         </UniformGrid>
+        <TextBlock x:Name="ModelNote" TextWrapping="Wrap" Foreground="#E8C46A" Margin="0,8,0,0" Visibility="Collapsed"/>
         <UniformGrid x:Name="PictureGrid" Columns="2" Margin="0,14,0,0">
             <StackPanel Margin="0,0,8,0">
                 <TextBlock Text="Fullscreen crop" FontWeight="SemiBold" Margin="0,0,0,6"/>
@@ -128,6 +141,15 @@
                 <TextBlock x:Name="GpuText" TextWrapping="Wrap" Foreground="#A5B6AD" Margin="0,6,0,0"/>
             </StackPanel>
         </Border>
+        <DockPanel Margin="0,14,0,0">
+            <Button DockPanel.Dock="Right" x:Name="AboutButton" Content="About and licenses" VerticalAlignment="Top"
+                    Margin="12,0,0,0" Click="About_Click"/>
+            <StackPanel>
+                <TextBlock Text="System" FontWeight="SemiBold"/>
+                <TextBlock x:Name="SystemText" TextWrapping="Wrap" Foreground="#A5B6AD" Margin="0,4,0,0"
+                           AutomationProperties.Name="System information"/>
+            </StackPanel>
+        </DockPanel>
     </StackPanel>
     </ScrollViewer>
 </Window>

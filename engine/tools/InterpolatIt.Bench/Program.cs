@@ -37,6 +37,11 @@ internal static class Program
         var opt = Parse(args);
         Directory.CreateDirectory(opt.OutDir);
 
+        if (SmokeModels)
+        {
+            using var device = GpuDevice.Create();
+            return ModelSmoke.Run(device, ModelRegistry.Load(opt.ModelsDir), TensorRtDirectory, SmokeCache ?? opt.OutDir, opt.OutDir);
+        }
         if (TensorRtDirectory is not null)
         {
             using var device = GpuDevice.Create();
@@ -334,6 +339,8 @@ internal static class Program
 
     private static (int Width, int Height)[] WindowSizes = [];
     private static string? TensorRtDirectory;   // --tensorrt DIR: compare TensorRT with DirectML (speed and output)
+    private static bool SmokeModels;            // --smoke-models: load each available model once (with --tensorrt DIR: on TensorRT)
+    private static string? SmokeCache;          // --cache DIR: where compiled networks are kept
     private static bool TensorRtInstall;        // --tensorrt-install: download the libraries into that folder and stop
     private static int TensorRtLevel = 3;       // --tensorrt-level 0..5
     private static (int Width, int Height) TensorRtSize = (832, 448);
@@ -658,6 +665,8 @@ internal static class Program
                     WindowSizes = [.. args[++i].Split(',').Select(v => v.Split('x')).Select(v => (int.Parse(v[0]), int.Parse(v[1])))];
                     break;
                 case "--tensorrt": TensorRtDirectory = args[++i]; break;
+                case "--smoke-models": SmokeModels = true; break;
+                case "--cache": SmokeCache = args[++i]; break;
                 case "--tensorrt-install": TensorRtInstall = true; break;
                 case "--tensorrt-level": TensorRtLevel = int.Parse(args[++i]); break;
                 case "--tensorrt-size": { var v = args[++i].Split('x'); TensorRtSize = (int.Parse(v[0]), int.Parse(v[1])); break; }
@@ -698,6 +707,7 @@ internal static class Program
                                       "                   [--no-install] [--strict] [--no-tiers] [--out DIR] [--models-dir DIR]\n" +
                                       "                   [--diag] (node placement per provider)  [--legacy-dml]\n" +
                                       "                   [--window WxH[,WxH...]]  cost of each stage for windows of these sizes, nothing else\n" +
+                                      "                   [--smoke-models [--tensorrt DIR] [--cache DIR]]  load every available model once\n" +
                                       "                   [--tensorrt DIR [--tensorrt-install] [--tensorrt-level 3] [--tensorrt-size 832x448]]  TensorRT against DirectML\n" +
                                       "                   [--vsr-probe FILE.png [--scale 2]]  does the driver's video enhancement engage, and what does it cost\n" +
                                       "                   [--record-probe WxH[,WxH...] [--fps 120] [--seconds 5]]  does the MP4 recorder keep up at these sizes\n" +

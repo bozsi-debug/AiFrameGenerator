@@ -12,14 +12,14 @@ def conv(in_planes, out_planes, kernel_size=3, stride=1, padding=1, dilation=1):
 
 
 class Head(nn.Module):
-    """Feature encoder introduced in RIFE 4.13+: 3 -> 4 channels at input resolution."""
+    """Feature encoder introduced in RIFE 4.13+: 3 -> `out` channels at input resolution."""
 
-    def __init__(self):
+    def __init__(self, c=16, out=4):
         super().__init__()
-        self.cnn0 = nn.Conv2d(3, 16, 3, 2, 1)
-        self.cnn1 = nn.Conv2d(16, 16, 3, 1, 1)
-        self.cnn2 = nn.Conv2d(16, 16, 3, 1, 1)
-        self.cnn3 = nn.ConvTranspose2d(16, 4, 4, 2, 1)
+        self.cnn0 = nn.Conv2d(3, c, 3, 2, 1)
+        self.cnn1 = nn.Conv2d(c, c, 3, 1, 1)
+        self.cnn2 = nn.Conv2d(c, c, 3, 1, 1)
+        self.cnn3 = nn.ConvTranspose2d(c, out, 4, 2, 1)
         self.relu = nn.LeakyReLU(0.2, True)
 
     def forward(self, x):

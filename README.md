@@ -11,11 +11,11 @@ Select an application window and run RIFE frame generation on it from the outsid
 
 The current build needs Windows 11 24H2 or newer and a DirectX 12 graphics card. The fastest card is detected and selected automatically, and another one can be chosen under **Graphics card**.
 
-**AI engine** is automatic as well. NVIDIA cards from the GTX 16 and RTX 20 series up to the RTX 50 series use TensorRT once it has been downloaded with the button in the window. Everything else uses DirectML. TensorRT compiles each model and picture size for the card once, which takes one to two minutes in the background while DirectML plays on. The compiled networks are kept in `data/capture/cache`.
+**AI engine** is automatic as well. NVIDIA RTX cards from the 20 to the 50 series use TensorRT once it has been downloaded with the button in the window. Everything else uses DirectML. TensorRT compiles each model and picture size for the card once, which takes one to two minutes in the background while DirectML plays on. The compiled networks are kept in `data/capture/cache`.
 
 Choose an automatic 2×, 3× or 4× cadence, or request 48, 50, 60, 72, 96, 100, 120, 144, 192 or 200 FPS. A fixed target that does not divide the measured refresh uses alternating refresh intervals. The display caps the target, and the dashboard flags output that falls behind the target. For example, on a 200 Hz screen 50 FPS uses four refreshes per frame, while 48 FPS uses a mix of four and five.
 
-**Performance**, **Balanced** and **Quality** set the upper resolution for RIFE motion estimation. **Automatic** starts with a smaller budget for high targets and lowers its budget when inference or missed frames indicate sustained load. Both RIFE models are selectable. The scheduler can use RIFE 4.6 for continuous timesteps when RIFE 4.25 is selected.
+**Performance**, **Balanced** and **Quality** set the upper resolution for RIFE motion estimation. **Automatic** starts with a smaller budget for high targets and lowers its budget when inference or missed frames indicate sustained load. Nine RIFE versions are selectable, with a hint for each. At a fixed output rate RIFE 4.6 runs in place of most other versions, and the window says so.
 
 Scene-change detection and duplicate filtering are enabled by default and can be saved independently. Optional **AI upscaling** attempts NVIDIA RTX Video Super Resolution with or without RIFE. It verifies a real change in pixels before reporting upscaling as active. Its internal enlarged frame is resampled to the selected window bounds. The RTX driver setting controls availability.
 
@@ -23,7 +23,7 @@ The original aspect is the default. The fullscreen overlay offers 21:9, 2.35:1, 
 
 **Source FPS** is estimated from accepted visual updates. **Generated FPS** counts interpolated frames rendered by RIFE. **Actual FPS** counts distinct display confirmations from DXGI and is unavailable while confirmations are missing. The panel reports inference time, scheduled picture delay, scene cuts, frame counters and board-wide NVML readings. The original sound continues on the source application's timeline. Protected video and exclusive fullscreen surfaces may be unavailable to Windows capture.
 
-See the [component sources and build preparation](docs/components.md), [baseline browser test](docs/window-capture.md), and [Advanced Frame Generation results](docs/advanced-frame-generation.md).
+See the [component sources and build preparation](docs/components.md), [baseline browser test](docs/window-capture.md), [Advanced Frame Generation results](docs/advanced-frame-generation.md) and [Store readiness](docs/store-readiness.md).
 
 ## Build and test
 

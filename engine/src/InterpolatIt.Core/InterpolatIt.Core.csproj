@@ -19,6 +19,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <EmbeddedResource Include="Inference\rife-models.json" LogicalName="rife-models.json" />
     <EmbeddedResource Include="Shaders\*.hlsl" LogicalName="Shaders/%(Filename)%(Extension)" />
   </ItemGroup>
 

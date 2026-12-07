@@ -21,7 +21,7 @@ public sealed class EngineOptions
     /// Used to verify capture, overlay alignment and pacing in isolation.</summary>
     public bool Passthrough { get; init; }
 
-    /// <summary>Model id from models/manifest.json.</summary>
+    /// <summary>Model id from rife-models.json.</summary>
     public string ModelId { get; init; } = "rife-v4.25";
 
     /// <summary>"nv", "dml", "cpu" ... or null for the best available backend.</summary>

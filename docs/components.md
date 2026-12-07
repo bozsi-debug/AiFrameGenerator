@@ -14,17 +14,21 @@
 
 The application runs TensorRT or DirectML on the adapter used for capture and presentation. The test card is an RTX 2080 SUPER, compute capability 7.5. NVIDIA documents its separate "TensorRT for RTX" provider for RTX 30 and newer, so the application uses standard TensorRT. The production route skips Windows ML catalog acquisition of vendor providers.
 
+The other RIFE versions are converted from the Practical-RIFE weights (MIT) mirrored by [vs-rife](https://github.com/HolyWu/vs-rife/releases/tag/model). Addresses and SHA-256 values are in `engine/src/InterpolatIt.Core/Inference/rife-models.json`. The network definitions follow vs-rife commit 3488617283db7c428a83ba4a19382285da698b6a.
+
 ## Prepare a fresh checkout
 
 1. Download the [SDK ZIP](https://builds.dotnet.microsoft.com/dotnet/Sdk/10.0.404/dotnet-sdk-10.0.404-win-x64.zip), verify its SHA-512 below and extract it under `.work/dotnet`.
 2. Download the [model source archive](https://github.com/Erik84/Interpolate-it/releases/download/v1.1.1/Interpolate-it-Setup.exe) and [portable extractor](https://github.com/jrathlev/InnoUnpacker-Windows-GUI/releases/download/ui_2_2_14/innounp-2.zip). Verify both SHA-256 digests and extract the extractor into `.work/innounp`.
-3. Make an `engine/models` directory. From the project root, extract the model and manifest files using the portable extractor.
+3. Make an `engine/models` directory. From the project root, extract the model files using the portable extractor.
 
 ```powershell
 New-Item -ItemType Directory -Force engine/models | Out-Null
-& ./.work/innounp/innounp.exe -e "-d$((Resolve-Path engine/models).Path)" .work/Interpolate-it-Setup-v1.1.1.exe '*manifest.json' '*-flow-fp16.onnx'
-& ./tools/Build.ps1
+& ./.work/innounp/innounp.exe -e "-d$((Resolve-Path engine/models).Path)" .work/Interpolate-it-Setup-v1.1.1.exe '*-flow-fp16.onnx'
 ```
+
+4. Convert the remaining models as described at the top of `tools/convert_rife.py`, with `--force --model` for each missing version. An NVIDIA card is needed. A new conversion can differ in its bytes, and the script then updates the registry.
+5. Run `tools/Build.ps1`.
 
 The build restores the package versions in `engine/Directory.Packages.props` into `.work/nuget`. Package notices are included in the published runtime.
 

@@ -32,13 +32,13 @@ import torch  # noqa: E402
 import torch.nn.functional as F  # noqa: E402
 from PIL import Image  # noqa: E402
 
-from rife_arch import FlowOnly, build_net, reference_forward  # noqa: E402
+from rife_arch import MODELS, FlowOnly, build_net, reference_forward  # noqa: E402
 from rife_arch.flow_only import compose  # noqa: E402
 
 REPO = HERE.parent.parent
 INPUT_NAMES = ["img0", "img1", "timestep"]
 OUTPUT_NAMES = ["flow", "mask_logit"]
-STEP = 64  # every exported model accepts heights/widths that are multiples of 64
+STEP = 64  # most models accept heights/widths that are multiples of 64; see net.multiple
 IO_DTYPE = torch.float16
 
 
@@ -117,7 +117,7 @@ def check_wrapper_matches_upstream(net, device) -> list[str]:
     """The export wrapper + compose() must reproduce upstream RIFE's frame."""
     problems = []
     wrapper = FlowOnly(net, torch.float32).to(device).eval()
-    for (h, w), t in [((256, 448), 0.5), ((704, 1280), 0.25)]:
+    for (h, w), t in [((256, 512), 0.5), ((768, 1280), 0.25)]:
         a, b = synth_scene(h, w, 0.0).to(device), synth_scene(h, w, 1.0).to(device)
         ref = reference_forward(net, a, b, t)
         flow, logit = wrapper(a, b, timestep_tensor(t, device, torch.float32))
@@ -134,7 +134,8 @@ def check_wrapper_matches_upstream(net, device) -> list[str]:
 # --------------------------------------------------------------------------- export
 
 def export_onnx(wrapper, path: Path, device, opset: int, legacy: bool) -> str:
-    h, w = 256, 448
+    step = max(STEP, wrapper.net.multiple)
+    h, w = 256, 7 * step
     args = (
         torch.rand(1, 3, h, w, device=device).to(IO_DTYPE),
         torch.rand(1, 3, h, w, device=device).to(IO_DTYPE),
@@ -147,7 +148,7 @@ def export_onnx(wrapper, path: Path, device, opset: int, legacy: bool) -> str:
             from torch.export import Dim
 
             hb, wb = Dim("hb", min=2, max=64), Dim("wb", min=2, max=64)
-            shapes = {"img0": {2: STEP * hb, 3: STEP * wb}, "img1": {2: STEP * hb, 3: STEP * wb}, "timestep": None}
+            shapes = {"img0": {2: step * hb, 3: step * wb}, "img1": {2: step * hb, 3: step * wb}, "timestep": None}
             torch.onnx.export(
                 wrapper, args, str(path), dynamo=True, dynamic_shapes=shapes,
                 input_names=INPUT_NAMES, output_names=OUTPUT_NAMES,
@@ -221,7 +222,7 @@ def check_onnx(path: Path, net, device, provider: str, limits: tuple[float, floa
     max_flow, max_logit, min_psnr = limits
     problems = []
     wrapper = FlowOnly(net, torch.float32).to(device).eval()
-    for (h, w), t in [((256, 448), 0.5), ((704, 1280), 0.25), ((1088, 1920), 0.5)]:
+    for (h, w), t in [((256, 512), 0.5), ((768, 1280), 0.25), ((1152, 1920), 0.5)]:
         try:
             sess = ort_session(path, provider, h, w)
         except Exception as exc:  # noqa: BLE001
@@ -328,7 +329,7 @@ def update_manifest(out: Path, entries: list[dict]) -> None:
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--model", required=True, choices=["4.6", "4.25"])
+    ap.add_argument("--model", required=True, choices=list(MODELS))
     ap.add_argument("--weights", type=Path, help="default: models/weights/flownet_v<model>.pkl")
     ap.add_argument("--out", type=Path, default=REPO / "models")
     ap.add_argument("--precision", choices=["fp16", "fp32", "both"], default="both")
@@ -373,13 +374,13 @@ def main() -> int:
         path = args.out / f"rife-v{args.model}-flow-{precision}.onnx"
         with torch.no_grad():
             exporter = export_onnx(wrapper, path, device, args.opset, args.legacy_exporter)
-        info = finalize(path, {"rife_version": args.model, "precision": precision, "multiple": STEP,
+        info = finalize(path, {"rife_version": args.model, "precision": precision, "multiple": max(STEP, net.multiple),
                                "exporter": exporter, "interpolatit_format": 1})
         print(f"  wrote {path.name}: {info['bytes'] / 1e6:.1f} MB, opset {info['opset']}, {info['nodes']} nodes, "
               f"{info['grid_sample_nodes']} GridSample, exporter={exporter}")
         entries.append({
             "id": f"rife-v{args.model}", "version": args.model, "file": path.name, "precision": precision,
-            "multiple": STEP, "io_dtype": "float16", "layout": "NCHW",
+            "multiple": max(STEP, net.multiple), "io_dtype": "float16", "layout": "NCHW",
             "inputs": INPUT_NAMES, "outputs": OUTPUT_NAMES, **info, "exporter": exporter,
         })
         if args.verify:

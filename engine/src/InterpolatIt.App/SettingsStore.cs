@@ -8,6 +8,9 @@ internal sealed class Settings
     /// <summary>Vendor and device id of the chosen graphics card, or null for automatic.</summary>
     public string? Gpu { get; set; }
     public string Engine { get; set; } = "auto";
+
+    /// <summary>Language of the model hints: "en" or "hu".</summary>
+    public string Language { get; set; } = "en";
     public string Model { get; set; } = "rife-v4.6";
     public string Profile { get; set; } = "auto";
     public int Factor { get; set; } = 2;
@@ -27,6 +30,9 @@ internal static class SettingsStore
 
     public static string TensorRtDirectory { get; } = Path.Combine(
         Path.GetDirectoryName(DataDirectory)!, "tensorrt", InterpolatIt.Core.Inference.TensorRtInstallation.Version);
+
+    /// <summary>Counters of the latest run, for diagnosis. Each start begins a new file.</summary>
+    public static string SessionLogPath { get; } = Path.Combine(DataDirectory, "last-session.log");
 
     private static string SettingsPath => Path.Combine(DataDirectory, "settings.json");
 

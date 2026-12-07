@@ -36,8 +36,7 @@
 
   <!-- Ship the exported models next to the executable when they have been built (tools\export). -->
   <ItemGroup>
-    <Content Include="..\..\models\manifest.json" Link="models\manifest.json" CopyToOutputDirectory="PreserveNewest"
-             Condition="Exists('..\..\models\manifest.json')" />
+    <Content Include="..\..\..\THIRD-PARTY-NOTICES.txt" Link="THIRD-PARTY-NOTICES.txt" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\..\models\*-fp16.onnx" LinkBase="models" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 

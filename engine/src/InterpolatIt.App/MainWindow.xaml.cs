@@ -5,8 +5,10 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Threading;
 using AIVideoFrameGeneration;
+using InterpolatIt.Core;
 using InterpolatIt.Core.Capture;
 using InterpolatIt.Core.Gpu;
+using InterpolatIt.Core.Hardware;
 using InterpolatIt.Core.Inference;
 using InterpolatIt.Core.Pipeline;
 using InterpolatIt.Core.Presentation;
@@ -31,6 +33,14 @@ public partial class MainWindow : Window
         public string Label => Fps is int value ? $"{value} FPS" : "Automatic multiplier";
     }
 
+    private sealed record ModelItem(RifeModel Model, bool Available, string Tip)
+    {
+        public string Label => Model.DisplayName;
+    }
+
+    /// <summary>Seconds between lines of the log that is written when none was asked for.</summary>
+    private const int QuietLogInterval = 5;
+
     private readonly StartupOptions _startup = App.Options;
     private readonly Settings _settings;
     private readonly DispatcherTimer _timer;
@@ -47,12 +57,19 @@ public partial class MainWindow : Window
     private nint _activeWindow;
     private CancellationTokenSource? _install;
     private int? _tensorRtCapability;
+    private IReadOnlyList<GpuInfo> _cards = [];
+    private ModelRegistry? _models;
+    private string? _logPath;
+    private nint _displayWindow = -1;
+    private DisplayReport? _display;
+    private DateTime _nextDisplayCheck;
 
     public MainWindow()
     {
         InitializeComponent();
         _settings = _startup.NoSettings ? new Settings() : SettingsStore.Load();
-        ModelList.SelectedIndex = (_startup.Model ?? _settings.Model) == "rife-v4.25" ? 1 : 0;
+        _logPath = PrepareLog();
+        FillModels(_startup.Model ?? _settings.Model);
         SelectTag(ProfileList, _startup.Profile ?? _settings.Profile);
         SelectTag(FactorList, (_startup.Factor is >= 2 and <= 4 ? _startup.Factor : _settings.Factor).ToString(CultureInfo.InvariantCulture));
         SelectTag(AspectList, _startup.Aspect ?? _settings.Aspect);
@@ -66,13 +83,14 @@ public partial class MainWindow : Window
         DuplicateSwitch.IsChecked = _settings.FilterDuplicates;
         BlackBarsSwitch.IsChecked = _settings.RemoveBlackBars || _startup.RemoveBlackBars;
         // Automatic is the fastest card: Windows lists the high-performance adapter first.
-        var cards = GpuDevice.List();
-        var gpus = new[] { new GpuChoice(cards.FirstOrDefault(), true) }.Concat(cards.Select(card => new GpuChoice(card, false))).ToArray();
+        _cards = GpuDevice.List();
+        var gpus = new[] { new GpuChoice(_cards.FirstOrDefault(), true) }.Concat(_cards.Select(card => new GpuChoice(card, false))).ToArray();
         GpuList.ItemsSource = gpus;
         GpuList.SelectedItem = gpus.FirstOrDefault(choice => !choice.Automatic && choice.Info!.Id == _settings.Gpu) ?? gpus[0];
         SelectTag(EngineList, _startup.Engine ?? _settings.Engine);
         ApplyHardware();
         RefreshWindows();
+        ShowModelNote();
         _timer = new DispatcherTimer(TimeSpan.FromMilliseconds(350), DispatcherPriority.Background,
             (_, _) => RefreshStatus(), Dispatcher);
         _ready = true;
@@ -119,7 +137,89 @@ public partial class MainWindow : Window
     {
         if (!_ready) return;
         FactorList.IsEnabled = SelectedTarget is null;
+        ShowModelNote();
         SaveSettings();
+    }
+
+    private RifeModel SelectedModel => (ModelList.SelectedItem as ModelItem)?.Model ?? ModelCatalog.Current.Default;
+
+    /// <summary>Lists every version of the registry. One that cannot run is greyed out and says why.</summary>
+    private void FillModels(string? wanted)
+    {
+        string directory = "";
+        try
+        {
+            directory = ModelRegistry.LocateModelsDirectory();
+            _models = ModelRegistry.Load(directory);
+        }
+        catch (IOException error) { Log("models: " + error.Message); }
+        var items = ModelCatalog.Current.Models.Select(model =>
+        {
+            string tip = Text.Get(model.Tooltip, _settings.Language);
+            string? problem = ModelCatalog.Problem(model, directory);
+            return new ModelItem(model, problem is null, problem is null ? tip
+                : tip + Environment.NewLine + Text.Get("model.unavailable", _settings.Language, problem));
+        }).ToList();
+        var container = new Style(typeof(ComboBoxItem), TryFindResource(typeof(ComboBoxItem)) as Style);
+        container.Setters.Add(new Setter(IsEnabledProperty, new System.Windows.Data.Binding(nameof(ModelItem.Available))));
+        ModelList.ItemContainerStyle = container;
+        ModelList.ItemsSource = items;
+        ModelList.SelectedItem = items.FirstOrDefault(item => item.Available && item.Model == ModelCatalog.Current.Find(wanted))
+            ?? items.First(item => item.Model == ModelCatalog.Current.Default);
+        ModelInfoIcon.ToolTip = ((ModelItem)ModelList.SelectedItem).Tip;
+    }
+
+    private void Model_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        ModelInfoIcon.ToolTip = (ModelList.SelectedItem as ModelItem)?.Tip;
+        Option_Changed(sender, e);
+    }
+
+    /// <summary>The engine runs another network where the chosen one would move unevenly. Say so next to the choice.</summary>
+    private void ShowModelNote()
+    {
+        string? note = null;
+        var chosen = _models?.Models.FirstOrDefault(m => m.Id == SelectedModel.Id && m.Precision == "fp16");
+        if (chosen is not null && _models!.ForAnyTimestep(chosen) is var used && used != chosen)
+            note = Text.Get(SelectedTarget is null ? "model.replacedMaybe" : "model.replacedFixed", _settings.Language,
+                ModelCatalog.Current.Find(used.Id)!.DisplayName, SelectedModel.DisplayName);
+        ModelNote.Text = note ?? "";
+        ModelNote.Visibility = note is null ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    private void About_Click(object sender, RoutedEventArgs e) => new AboutWindow { Owner = this }.ShowDialog();
+
+    /// <summary>The present state of the hardware, as the System block shows it.</summary>
+    private SystemReport CreateReport() => SystemReport.Create(
+        typeof(MainWindow).Assembly.GetName().Version?.ToString(3) ?? "", _cards, SelectedGpu, _gpu.Available ? new NvidiaReading(
+            _gpu.Driver, _gpu.TemperatureC, _gpu.CoreClockMHz, _gpu.MemoryClockMHz, _gpu.PowerWatts, _gpu.LoadPercent, _gpu.VramUsedMiB) : null,
+        _display);
+
+    private void ShowSystem(DateTime now)
+    {
+        nint window = _session is not null ? _activeWindow : (WindowList.SelectedItem as WindowItem)?.Info.Handle ?? 0;
+        if (window != _displayWindow || now >= _nextDisplayCheck)       // the window can move to another display
+        {
+            _displayWindow = window;
+            _nextDisplayCheck = now.AddSeconds(3);
+            _display = Displays.Of(window);
+        }
+        var report = CreateReport();
+        if (report.Selected is not { } gpu) { SystemText.Text = "No graphics card found."; return; }
+        string engines = _tensorRtCapability is null ? "DirectML" : "TensorRT, DirectML";
+        var lines = new List<string>
+        {
+            $"{gpu.Name}  ·  {gpu.VramMiB / 1024.0:F0} GB  ·  driver {report.Nvidia?.Driver ?? gpu.DriverVersion ?? "unknown"}  ·  {engines}",
+        };
+        if (report.Nvidia is { } n)
+            lines.Add(string.Join("  ·  ", new[]
+            {
+                n.CoreClockMHz is uint core ? $"{core} MHz core" : null, n.MemoryClockMHz is uint memory ? $"{memory} MHz memory" : null,
+                n.PowerWatts is double watts ? $"{watts:F0} W" : null,
+            }.Where(part => part is not null)));
+        lines.Add(report.Display is { } display ? $"Source display {display.Width} × {display.Height}, {display.RefreshHz} Hz"
+            : "Source display unknown until a window is selected");
+        SystemText.Text = string.Join("\n", lines);
     }
 
     private void Feature_Changed(object sender, RoutedEventArgs e)
@@ -148,6 +248,10 @@ public partial class MainWindow : Window
         var gpu = SelectedGpu;
         _gpu.Select(gpu?.VendorId ?? 0, gpu?.DeviceId ?? 0);
         _tensorRtCapability = gpu is { IsNvidia: true } ? TensorRtInstallation.SupportedCapability(gpu.Luid) : null;
+        if (gpu is null || !GpuClassifier.Engines(GpuClassifier.Classify(gpu.VendorId, gpu.Name)).Contains(GpuClassifier.TensorRt))
+            _tensorRtCapability = null;
+        TensorRtItem.Visibility = _tensorRtCapability is null ? Visibility.Collapsed : Visibility.Visible;
+        if (_tensorRtCapability is null && SelectedTag(EngineList) == "tensorrt") SelectTag(EngineList, "auto");
         UpscaleSwitch.IsEnabled = gpu is { IsNvidia: true };
         if (!UpscaleSwitch.IsEnabled) UpscaleSwitch.IsChecked = false;
 
@@ -160,8 +264,7 @@ public partial class MainWindow : Window
             InstallText.Text = "TensorRT runs the AI about twice as fast. DirectML is used until it is installed.";
         }
         else if (!offer)
-            InstallText.Text = engine == "tensorrt" && _tensorRtCapability is null
-                ? "This graphics card does not support TensorRT. DirectML is used." : "";
+            InstallText.Text = "";
         InstallPanel.Visibility = InstallText.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
@@ -193,7 +296,7 @@ public partial class MainWindow : Window
         if (_startup.NoSettings) return;
         _settings.Gpu = GpuList.SelectedItem is GpuChoice { Automatic: false, Info: { } card } ? card.Id : null;
         _settings.Engine = SelectedTag(EngineList);
-        _settings.Model = SelectedTag(ModelList);
+        _settings.Model = SelectedModel.Id;
         _settings.Profile = SelectedTag(ProfileList);
         _settings.Factor = SelectedFactor;
         _settings.TargetFps = SelectedTarget;
@@ -275,7 +378,7 @@ public partial class MainWindow : Window
             AdapterLuid = SelectedGpu?.Luid,
             TensorRtDirectory = UseTensorRt ? SettingsStore.TensorRtDirectory : null,
             CacheDirectory = Path.Combine(SettingsStore.DataDirectory, "cache"),
-            ModelId = SelectedTag(ModelList),
+            ModelId = SelectedModel.Id,
             AutomaticProfile = SelectedTag(ProfileList) == "auto",
             MaxInferencePixels = SelectedTag(ProfileList) switch
             {
@@ -296,6 +399,7 @@ public partial class MainWindow : Window
             session.Stopped += reason => Dispatcher.BeginInvoke(() => SessionStopped(session, reason));
             if (!session.IsRunning) _ = Dispatcher.BeginInvoke(() => SessionStopped(session, session.StopReason ?? "Capture ended."));
             Log($"start: {options.ModelId}, {(options.TensorRtDirectory is null ? options.BackendId : "tensorrt")}, x{options.Factor}, requested {options.ManualTargetFps?.ToString() ?? "auto"}, passthrough {options.Passthrough}, upscale {options.Upscale}");
+            Log("system: " + CreateReport().ToJson());
         }
         catch (Exception error)
         {
@@ -354,6 +458,7 @@ public partial class MainWindow : Window
     {
         DateTime now = DateTime.UtcNow;
         _gpu.Refresh();
+        ShowSystem(now);
         GpuText.Text = !_gpu.Available ? "Load and memory readings are available on NVIDIA cards only." : $"GPU {_gpu.Usage}  ·  {_gpu.Temperature}  ·  VRAM {_gpu.Memory}";
         if (_session is { } session)
         {
@@ -394,9 +499,9 @@ public partial class MainWindow : Window
                     ? $"RTX Video {stats.UpscaleInputWidth} × {stats.UpscaleInputHeight} → {stats.UpscaleWidth} × {stats.UpscaleHeight} internally"
                     : stats.UpscaleProblem ?? "Checking RTX Video support" : null
             }.Where(text => !string.IsNullOrEmpty(text)));
-            if (_startup.LogPath is not null && now >= _nextLogLine)
+            if (_logPath is not null && now >= _nextLogLine)
             {
-                _nextLogLine = now.AddSeconds(_startup.DiagnosticInterval);
+                _nextLogLine = now.AddSeconds(_startup.LogPath is null ? QuietLogInterval : _startup.DiagnosticInterval);
                 Log($"{StateText.Text} | source {SourceText.Text} generated {GeneratedText.Text} actual {ActualText.Text} | " +
                     $"target {stats.TargetFps:F1} refresh {stats.RefreshHz:F1} inference {stats.InferenceMs:F1} delay {stats.DelayMs:F1} | " +
                     $"{stats.Backend} | {stats.Diagnostics()} | GPU {_gpu.Usage} temp {_gpu.Temperature} VRAM {_gpu.Memory}" +
@@ -409,9 +514,21 @@ public partial class MainWindow : Window
 
     private static string Rate(double value) => value > 0 ? value.ToString("0.#", CultureInfo.InvariantCulture) : "—";
 
+    private string? PrepareLog()
+    {
+        if (_startup.LogPath is string requested) return requested;
+        try
+        {
+            Directory.CreateDirectory(SettingsStore.DataDirectory);
+            File.WriteAllText(SettingsStore.SessionLogPath, "");
+            return SettingsStore.SessionLogPath;
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { return null; }
+    }
+
     private void Log(string text)
     {
-        if (_startup.LogPath is not string path) return;
+        if (_logPath is not string path) return;
         try { File.AppendAllText(path, $"{(DateTime.UtcNow - _started).TotalSeconds,6:F1}s {text}{Environment.NewLine}"); }
         catch (IOException) { }
     }

@@ -56,14 +56,14 @@ class FlowOnly(nn.Module):
         blocks, scales = net.blocks, net.scales
 
         if net.has_encoder:
-            src0 = torch.cat((img0, net.encode(img0)), 1)       # 3 + 4 channels, warped together
+            src0 = torch.cat((img0, net.encode(img0)), 1)       # image + encoder channels, warped together
             src1 = torch.cat((img1, net.encode(img1)), 1)
             tmp = _run_block(blocks[0], torch.cat((img0, img1, src0[:, 3:], src1[:, 3:], t), 1), None, scales[0], h, w)
             flow, mask, feat = tmp[:, :4] * float(scales[0]), tmp[:, 4:5], tmp[:, 5:]
             for i in range(1, len(blocks)):
                 w0 = warp(src0, flow[:, :2], grid, norm)
                 w1 = warp(src1, flow[:, 2:4], grid, norm)
-                x = torch.cat((w0[:, :3], w1[:, :3], w0[:, 3:], w1[:, 3:], t, mask, feat), 1)
+                x = torch.cat((w0[:, :3], w1[:, :3], w0[:, 3:], w1[:, 3:], t, mask) + ((feat,) if net.has_features else ()), 1)
                 tmp = _run_block(blocks[i], x, flow, scales[i], h, w)
                 flow = flow + tmp[:, :4] * float(scales[i])
                 mask, feat = tmp[:, 4:5], tmp[:, 5:]

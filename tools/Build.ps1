@@ -9,10 +9,12 @@ $compiler = Join-Path $env:WINDIR 'Microsoft.NET/Framework64/v4.0.30319/csc.exe'
 if (-not (Test-Path -LiteralPath $sdk -PathType Leaf)) {
     throw 'Extract the pinned .NET 10 SDK into .work/dotnet. See README.md.'
 }
-foreach ($required in 'manifest.json','rife-v4.6-flow-fp16.onnx','rife-v4.25-flow-fp16.onnx') {
-    if (-not (Test-Path -LiteralPath (Join-Path $engine "models/$required") -PathType Leaf)) {
-        throw "Missing $required in engine/models. See docs/components.md."
-    }
+# The registry says which models are available. Each one must be the file that was tested.
+$registry = Get-Content -Raw -LiteralPath (Join-Path $engine 'src/InterpolatIt.Core/Inference/rife-models.json') | ConvertFrom-Json
+foreach ($model in $registry.models | Where-Object status -eq 'available') {
+    $file = Join-Path $engine ('models/' + $model.files.fp16.path)
+    if (-not (Test-Path -LiteralPath $file -PathType Leaf)) { throw "Missing $($model.files.fp16.path) in engine/models. See docs/components.md." }
+    if ((Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash -ne $model.files.fp16.sha256) { throw "$($model.files.fp16.path) differs from the registry." }
 }
 $env:DOTNET_CLI_HOME = Join-Path $work 'dotnet-home'
 $env:NUGET_PACKAGES = Join-Path $work 'nuget'
@@ -32,7 +34,8 @@ finally { Pop-Location }
 $notices = Join-Path $staged 'licenses'
 New-Item -ItemType Directory -Force $notices | Out-Null
 Copy-Item -LiteralPath (Join-Path $engine 'LICENSE') -Destination (Join-Path $notices 'Interpolate-it-LICENSE.txt')
-Copy-Item -LiteralPath (Join-Path $engine 'THIRD-PARTY-NOTICES.md') -Destination $notices
+Copy-Item -LiteralPath (Join-Path $work 'dotnet/LICENSE.txt') -Destination (Join-Path $notices 'dotnet-LICENSE.txt')
+Copy-Item -LiteralPath (Join-Path $work 'dotnet/ThirdPartyNotices.txt') -Destination (Join-Path $notices 'dotnet-ThirdPartyNotices.txt')
 $winml = Join-Path $env:NUGET_PACKAGES 'microsoft.windows.ai.machinelearning/2.5.96'
 Copy-Item -LiteralPath (Join-Path $winml 'license.txt') -Destination (Join-Path $notices 'Windows-ML-Runtime-license.txt')
 Copy-Item -LiteralPath (Join-Path $winml 'ThirdPartyNotices.txt') -Destination (Join-Path $notices 'Windows-ML-Runtime-ThirdPartyNotices.txt')

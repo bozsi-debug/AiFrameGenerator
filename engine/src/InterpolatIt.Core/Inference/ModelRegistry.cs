@@ -1,5 +1,3 @@
-using System.Text.Json;
-
 namespace InterpolatIt.Core.Inference;
 
 /// <summary>One exported flow network (see tools/export/export_rife_flow.py).</summary>
@@ -10,16 +8,9 @@ namespace InterpolatIt.Core.Inference;
 public sealed record ModelInfo(string Id, string Version, string File, string Precision, int Multiple, string Path, double MinTimestep)
 {
     public override string ToString() => $"{Id} ({Precision})";
-
-    /// <summary>
-    /// Measured on a 20 px move at 1216x704: RIFE 4.6 is within a pixel of linear from 0.05 to 0.95, for a
-    /// panning texture as well as a flat bar. RIFE 4.25 is linear from 0.10 to 0.90 on the panning texture but
-    /// keeps a flat object on the nearest frame up to 0.15 (and is a pixel off up to 0.4).
-    /// </summary>
-    public static double DefaultMinTimestep(string version) => version == "4.6" ? 0.05 : 0.10;
 }
 
-/// <summary>Reads models/manifest.json and resolves model files.</summary>
+/// <summary>The models of the <see cref="ModelCatalog"/> whose files are present.</summary>
 public sealed class ModelRegistry
 {
     public string Directory { get; }
@@ -31,26 +22,16 @@ public sealed class ModelRegistry
         Models = models;
     }
 
-    public static ModelRegistry Load(string? directory = null)
+    public static ModelRegistry Load(string? directory = null, ModelCatalog? catalog = null)
     {
         directory ??= LocateModelsDirectory();
-        string manifest = System.IO.Path.Combine(directory, "manifest.json");
-        using var doc = JsonDocument.Parse(File.ReadAllText(manifest));
         var models = new List<ModelInfo>();
-        foreach (var m in doc.RootElement.GetProperty("models").EnumerateArray())
-        {
-            string file = m.GetProperty("file").GetString()!;
-            string path = System.IO.Path.Combine(directory, file);
-            if (!File.Exists(path)) continue;
-            string version = m.GetProperty("version").GetString()!;
-            double minTimestep = m.TryGetProperty("timestep_min", out var tm) && tm.TryGetDouble(out double v) && v > 0 && v < 0.5
-                ? v : ModelInfo.DefaultMinTimestep(version);
-            models.Add(new ModelInfo(
-                m.GetProperty("id").GetString()!, version, file,
-                m.GetProperty("precision").GetString()!, m.GetProperty("multiple").GetInt32(), path, minTimestep));
-        }
-        if (models.Count == 0)
-            throw new FileNotFoundException($"No models listed in {manifest}. Run tools\\export\\export_rife_flow.py first.");
+        foreach (var m in (catalog ?? ModelCatalog.Current).Models)
+            foreach (var (precision, file) in m.Files)
+                if (ModelCatalog.Problem(m, directory, precision) is null)
+                    models.Add(new ModelInfo(m.Id, m.Version, file.Path, precision, m.Multiple,
+                        System.IO.Path.Combine(directory, file.Path), m.TimestepMin));
+        if (models.Count == 0) throw new FileNotFoundException($"No model files in {directory}. See docs\\components.md.");
         return new ModelRegistry(directory, models);
     }
 
@@ -80,15 +61,14 @@ public sealed class ModelRegistry
     /// </summary>
     public static string LocateModelsDirectory()
     {
+        string marker = ModelCatalog.Current.Default.Files["fp16"].Path;
         string? env = Environment.GetEnvironmentVariable("INTERPOLATIT_MODELS");
-        if (!string.IsNullOrEmpty(env) && File.Exists(System.IO.Path.Combine(env, "manifest.json"))) return env;
+        if (!string.IsNullOrEmpty(env) && File.Exists(System.IO.Path.Combine(env, marker))) return env;
         for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir is not null; dir = dir.Parent)
         {
             string candidate = System.IO.Path.Combine(dir.FullName, "models");
-            if (File.Exists(System.IO.Path.Combine(candidate, "manifest.json"))) return candidate;
+            if (File.Exists(System.IO.Path.Combine(candidate, marker))) return candidate;
         }
-        throw new DirectoryNotFoundException(
-            "models\\manifest.json not found next to the application or in a parent folder. " +
-            "Run tools\\export\\export_rife_flow.py, or set INTERPOLATIT_MODELS.");
+        throw new DirectoryNotFoundException($"models\\{marker} was not found next to the application or in a parent folder.");
     }
 }

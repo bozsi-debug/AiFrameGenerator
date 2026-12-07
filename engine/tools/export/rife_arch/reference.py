@@ -51,7 +51,8 @@ def reference_forward(net, img0, img1, t: float):
                 wf0 = _ref_warp(f0, flow[:, :2], ten_flow_div, grid)
                 wf1 = _ref_warp(f1, flow[:, 2:4], ten_flow_div, grid)
                 fd, m0, feat = _ref_block(
-                    blk, torch.cat((warped0, warped1, wf0, wf1, timestep, mask, feat), 1), flow, scales[i])
+                    blk, torch.cat((warped0, warped1, wf0, wf1, timestep, mask) + ((feat,) if net.has_features else ()), 1),
+                    flow, scales[i])
                 mask = m0
                 flow = flow + fd
             warped0 = _ref_warp(img0, flow[:, :2], ten_flow_div, grid)

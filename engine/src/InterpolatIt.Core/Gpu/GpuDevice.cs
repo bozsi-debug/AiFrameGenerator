@@ -10,6 +10,12 @@ public sealed record GpuInfo(long Luid, string Name, uint VendorId, uint DeviceI
     /// <summary>Identifies the card model across restarts.</summary>
     public string Id => $"{VendorId:X4}:{DeviceId:X4}";
     public bool IsNvidia => VendorId == 0x10DE;
+
+    /// <summary>Dedicated video memory.</summary>
+    public long VramBytes { get; init; }
+
+    /// <summary>Version of the display driver as Windows counts it, such as 32.0.16.2147, or null.</summary>
+    public string? DriverVersion { get; init; }
 }
 
 /// <summary>
@@ -97,11 +103,25 @@ public sealed class GpuDevice : IDisposable
             using (adapter)
             {
                 var desc = adapter!.Description1;
-                var info = new GpuInfo(LuidToInt64(desc.Luid), desc.Description.Trim(), (uint)desc.VendorId, (uint)desc.DeviceId);
+                var info = new GpuInfo(LuidToInt64(desc.Luid), desc.Description.Trim(), (uint)desc.VendorId, (uint)desc.DeviceId)
+                {
+                    VramBytes = (long)(ulong)desc.DedicatedVideoMemory,
+                    DriverVersion = DriverVersion(adapter),
+                };
                 if ((desc.Flags & AdapterFlags.Software) == 0 && !found.Any(known => known.Id == info.Id)) found.Add(info);
             }
         }
         return found;
+    }
+
+    private static string? DriverVersion(IDXGIAdapter1 adapter)
+    {
+        try
+        {
+            return adapter.CheckInterfaceSupport(typeof(IDXGIDevice), out long v)
+                ? $"{(v >> 48) & 0xFFFF}.{(v >> 32) & 0xFFFF}.{(v >> 16) & 0xFFFF}.{v & 0xFFFF}" : null;
+        }
+        catch (SharpGen.Runtime.SharpGenException) { return null; }
     }
 
     /// <summary>Creates the device on the adapter with the given LUID, or on the high-performance adapter.</summary>
