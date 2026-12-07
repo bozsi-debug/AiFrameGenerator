@@ -18,7 +18,9 @@ internal sealed class Settings
     public bool FrameGeneration { get; set; } = true;
     public bool Upscaling { get; set; }
     public bool SceneChanges { get; set; } = true;
-    public bool FilterDuplicates { get; set; } = true;
+
+    /// <summary>Off by default: films have no repeated frames. It is meant for game streams.</summary>
+    public bool FilterDuplicates { get; set; }
     public string Aspect { get; set; } = "Off";
     public bool RemoveBlackBars { get; set; }
 }

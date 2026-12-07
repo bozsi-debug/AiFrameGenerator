@@ -102,7 +102,8 @@
         <UniformGrid x:Name="FilterGrid" Columns="2" Margin="0,10,0,0">
             <CheckBox x:Name="SceneSwitch" Content="Detect scene changes" IsChecked="True"
                       Checked="Option_Changed" Unchecked="Option_Changed"/>
-            <CheckBox x:Name="DuplicateSwitch" Content="Filter duplicate frames" IsChecked="True"
+            <CheckBox x:Name="DuplicateSwitch" Content="Filter duplicate frames"
+                      ToolTip="For game streams that send each picture more than once. Films do not need it."
                       Checked="Option_Changed" Unchecked="Option_Changed"/>
         </UniformGrid>
         <UniformGrid x:Name="FeatureGrid" Columns="2" Margin="0,10,0,0">

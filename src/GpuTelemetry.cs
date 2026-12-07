@@ -22,7 +22,7 @@ namespace AIVideoFrameGeneration
         {
             device = IntPtr.Zero;
             uint count;
-            if (initialized && Driver == null)
+            if (initialized && Driver.Length == 0)
             {
                 var text = new byte[80];
                 if (nvmlSystemGetDriverVersion(text, (uint)text.Length) == 0)
@@ -45,7 +45,7 @@ namespace AIVideoFrameGeneration
         public string Memory { get; private set; } = "—";
 
         // The same readings as numbers. Null when the driver does not give one.
-        public string Driver { get; private set; }
+        public string Driver { get; private set; } = "";
         public uint? LoadPercent { get; private set; }
         public uint? TemperatureC { get; private set; }
         public uint? CoreClockMHz { get; private set; }

@@ -21,6 +21,7 @@ public sealed record StartupOptions(string? StartOnTitle, string? LogPath, doubl
     public bool Upscale { get; init; }
     public string? Aspect { get; init; }
     public bool RemoveBlackBars { get; init; }
+    public bool FilterDuplicates { get; init; }
     public int DiagnosticInterval { get; init; } = 1;
 
     /// <summary><c>--record FILE</c>: where the Record button / Ctrl+Alt+R writes (default: a dated file in
@@ -62,6 +63,7 @@ public sealed record StartupOptions(string? StartOnTitle, string? LogPath, doubl
             Upscale = args.Contains("--upscale", StringComparer.OrdinalIgnoreCase),
             Aspect = Value("aspect"),
             RemoveBlackBars = args.Contains("--remove-black-bars", StringComparer.OrdinalIgnoreCase),
+            FilterDuplicates = args.Contains("--filter-duplicates", StringComparer.OrdinalIgnoreCase),
             DiagnosticInterval = Math.Clamp(diagnosticInterval, 1, 60),
             RecordPath = Value("record"),
             NoSettings = args.Any(a => a.Equals("--no-settings", StringComparison.OrdinalIgnoreCase)),

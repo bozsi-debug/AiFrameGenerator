@@ -110,7 +110,7 @@ public sealed partial class InterpolationSession
         long missedAtBudgetCheck = 0;
         int configuredBudget = 0;
         int inferenceWidth = 0, inferenceHeight = 0;
-        var changes = new ChangeProfile();
+        var repeats = new RepeatFilter();
 
         // The driver's clean-up of compressed video (optional): applied to a real frame just before it is first
         // put to use, so that frames that are never shown cost nothing.
@@ -244,7 +244,7 @@ public sealed partial class InterpolationSession
                             ResetTimeline();
                             estimator.Reset();
                             accepted = 0;
-                            changes.Clear();
+                            repeats.Clear();
                             ctx.ContentWidth = 0;                   // keeps the overlay cloaked meanwhile
                             store.Configure(w, h);
                             enhanceOn = false;                      // prepared for the new size when it is first needed
@@ -303,7 +303,10 @@ public sealed partial class InterpolationSession
                         GpuFrame stored = store.StoreReal(frame, id);
                         FrameStats fs = analyzer.Analyze(stored.View, w, h, w, h, tensor!.Pointer);
                         if (Qpc.Now - analysisBegan > 0.025) Trace($"copy + analysis of frame {id} took {(Qpc.Now - analysisBegan) * 1000:F0} ms");
-                        if (Options.FilterDuplicates && fs.HasPrevious && fs.ChangedTiles == 0)
+                        double time = frame.Time;                   // the refresh at which this frame is on the glass
+                        RepeatKind repeat = Options.FilterDuplicates && fs.HasPrevious
+                            ? repeats.Check(fs.StrongFraction, fs.ChangedTiles == 0, time, ctx.SourcePeriod) : RepeatKind.None;
+                        if (repeat == RepeatKind.Identical)
                         {
                             stats.CountDuplicate();
                             stored.Id = -1;                         // the slot can be reused at once
@@ -312,8 +315,8 @@ public sealed partial class InterpolationSession
                         // While the overlay has stepped aside, this frame is what the screen shows.
                         if (ctx.Recorder is { } recorder && ctx.Overlay.IsCloaked) recorder.AddFrame(stored.Texture, w, h, frame.Time);
 
-                        // A near-copy of the previous picture, or a blip in a corner (see ChangeProfile).
-                        if (Options.FilterDuplicates && fs.HasPrevious && changes.IsMinor(fs.StrongFraction))
+                        // A near-copy of the previous picture, or a blip in a corner (see RepeatFilter).
+                        if (repeat == RepeatKind.NearCopy)
                         {
                             stats.CountMinor();
                             stored.Id = -1;
@@ -321,7 +324,6 @@ public sealed partial class InterpolationSession
                         }
 
                         // ---- cadence gate -----------------------------------------------------------------
-                        double time = frame.Time;                   // the refresh at which this frame is on the glass
                         if (estimator.Classify(time) == GridClass.OffGrid && fs.ChangedFraction < MinorChange)
                         {
                             // A caret blink or a hover highlight between two content frames. The next content
@@ -340,11 +342,11 @@ public sealed partial class InterpolationSession
                         if (cut)
                         {
                             stats.CountCut();
-                            changes.Clear();                        // how much moved in the old scene says nothing about the new one
+                            repeats.Restart(time);
                         }
                         else if (fs.HasPrevious)
                         {
-                            changes.Add(fs.StrongFraction);
+                            repeats.Use(fs.StrongFraction, time);
                             stats.StrongChange = 0.95 * stats.StrongChange + 0.05 * fs.StrongFraction;
                         }
                         stats.LockFailures = estimator.LockFailures;

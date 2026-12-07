@@ -17,7 +17,7 @@ Choose an automatic 2×, 3× or 4× cadence, or request 48, 50, 60, 72, 96, 100,
 
 **Performance**, **Balanced** and **Quality** set the upper resolution for RIFE motion estimation. **Automatic** starts with a smaller budget for high targets and lowers its budget when inference or missed frames indicate sustained load. Nine RIFE versions are selectable, with a hint for each. At a fixed output rate RIFE 4.6 runs in place of most other versions, and the window says so.
 
-Scene-change detection and duplicate filtering are enabled by default and can be saved independently. Optional **AI upscaling** attempts NVIDIA RTX Video Super Resolution with or without RIFE. It verifies a real change in pixels before reporting upscaling as active. Its internal enlarged frame is resampled to the selected window bounds. The RTX driver setting controls availability.
+Scene-change detection is enabled by default. **Filter duplicate frames** is off by default and meant for game streams that send each picture more than once. Optional **AI upscaling** attempts NVIDIA RTX Video Super Resolution with or without RIFE. It verifies a real change in pixels before reporting upscaling as active. Its internal enlarged frame is resampled to the selected window bounds. The RTX driver setting controls availability.
 
 The original aspect is the default. The fullscreen overlay offers 21:9, 2.35:1, 2.39:1 and automatic black-bar detection. A chosen aspect zooms the film itself to fill a wide screen and can cut off subtitles. Automatic removal requires stable borders and preserves the visible picture, so some borders can remain on a display with a different aspect ratio.
 

@@ -55,7 +55,9 @@ A film in Comet at 200 FPS with RIFE 4.6 and TensorRT on 2026-12-07, same build 
 
 | Filter duplicate frames | Time | Displayed FPS | Inference | Delay | Late, dropped or missed |
 |---|---|---|---|---|---|
-| on (default) | 287 s | mean 195.6, minimum 153 | 2.3 ms | 59 ms | 1512 (5.3 per second) |
+| on | 287 s | mean 195.6, minimum 153 | 2.3 ms | 59 ms | 1512 (5.3 per second) |
 | off | 186 s | mean 199.1, minimum 192 | 2.3 ms | 57 ms | 81 (0.4 per second) |
 
-The filter takes real film frames for repeats in calm scenes. Its default should change, or the filter be corrected, before a release. The pacing code is the same as in the previous build.
+The filter took real film frames for repeats in calm scenes. The pacing code was the same as in the previous build.
+
+**Corrected afterwards.** A frame with little change now counts as a repeat only if it comes well before the next film frame is due, or in a regular pattern of new picture and copies. An unchanged picture is also left out after 0.4 seconds. The filter is off by default. Unit tests cover calm film scenes, 30 in 60 FPS streams, 2:3 pulldown, fading toolbars and paused video. In a 20 second run at 200 FPS on a synthetic clip with busy and calm scenes the corrected filter left out no frame, and drops occurred only while starting. A film in Comet has not been measured with the corrected filter.

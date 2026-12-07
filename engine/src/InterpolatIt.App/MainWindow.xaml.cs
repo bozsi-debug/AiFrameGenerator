@@ -80,7 +80,7 @@ public partial class MainWindow : Window
         FrameGenerationSwitch.IsChecked = _settings.FrameGeneration && !_startup.UpscaleOnly;
         UpscaleSwitch.IsChecked = _settings.Upscaling || _startup.Upscale || _startup.UpscaleOnly;
         SceneSwitch.IsChecked = _settings.SceneChanges;
-        DuplicateSwitch.IsChecked = _settings.FilterDuplicates;
+        DuplicateSwitch.IsChecked = _settings.FilterDuplicates || _startup.FilterDuplicates;
         BlackBarsSwitch.IsChecked = _settings.RemoveBlackBars || _startup.RemoveBlackBars;
         // Automatic is the fastest card: Windows lists the high-performance adapter first.
         _cards = GpuDevice.List();
