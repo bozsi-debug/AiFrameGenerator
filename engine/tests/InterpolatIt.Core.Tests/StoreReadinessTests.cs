@@ -140,3 +140,41 @@ public class HardwareTests
         Assert.Equal(200, json.GetProperty("display").GetProperty("refreshHz").GetInt32());
     }
 }
+
+public class FlowSelfTestTests
+{
+    private static (Half[] Flow, Half[] Mask) Field(int pixels, float x)
+    {
+        var flow = new Half[4 * pixels];
+        Array.Fill(flow, (Half)x, 0, pixels);
+        return (flow, new Half[pixels]);
+    }
+
+    [Fact]
+    public void Correct_motion_passes()
+    {
+        var (flow, mask) = Field(100, -3.1f);
+        Assert.Null(FlowSelfTest.Judge(flow, mask, 100));
+    }
+
+    [Fact]
+    public void Garbage_is_refused()
+    {
+        var (flow, mask) = Field(100, -3f);
+        flow[17] = Half.NaN;
+        Assert.Contains("invalid", FlowSelfTest.Judge(flow, mask, 100));
+        (flow, mask) = Field(100, -3f);
+        mask[3] = Half.PositiveInfinity;
+        Assert.Contains("mask", FlowSelfTest.Judge(flow, mask, 100));
+        (flow, mask) = Field(100, 0f);
+        Assert.Contains("came back as", FlowSelfTest.Judge(flow, mask, 100));
+    }
+
+    [Fact]
+    public void The_test_picture_is_moved_by_the_shift()
+    {
+        var a = FlowSelfTest.Picture(64, 32, 0);
+        var b = FlowSelfTest.Picture(64, 32, FlowSelfTest.Shift);
+        Assert.Equal(a[10 * 64 + 20], b[10 * 64 + 20 + FlowSelfTest.Shift]);
+    }
+}

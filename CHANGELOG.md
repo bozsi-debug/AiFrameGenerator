@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.1
+
+- TensorRT keeps the precision of every part of the model ("strongly typed"). Before, it could lower the warp to 16 bits, which turned the picture into moving black blocks on an RTX 5070 Ti once compilation finished. Networks also compile about three times faster.
+- Every TensorRT network is checked on a test picture before use. One that computes wrong motion is discarded, and DirectML takes over with a message.
+- `--record FILE` records the overlay from the command line.
+- Networks compiled by 1.0.0 are compiled again on first use.
+
 ## 1.0.0
 
 First public release, made with OpenAI Codex and Claude Code.

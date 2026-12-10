@@ -120,7 +120,9 @@ internal static unsafe class TensorRtApi
             nint b = Implementation(builder);
             config = ((delegate* unmanaged<nint, nint>)Virtual(b)[6])(b);
             Require(config, "create a configuration");
-            network = ((delegate* unmanaged<nint, uint, nint>)Virtual(b)[7])(b, 0);
+            // Strongly typed: every layer keeps the precision the ONNX file gives it. The warp is fp32 on purpose, and with
+            // the old FP16 flag TensorRT was free to lower it, which some GPU generations did (garbage on an RTX 5070 Ti).
+            network = ((delegate* unmanaged<nint, uint, nint>)Virtual(b)[7])(b, 1u << 1);
             Require(network, "create a network");
             parser = ((delegate* unmanaged<nint, nint*, int, nint>)NativeLibrary.GetExport(_parser, "createNvOnnxParser_INTERNAL"))(network, _logger, ParserVersion);
             Require(parser, "create the ONNX parser");
@@ -141,7 +143,6 @@ internal static unsafe class TensorRtApi
             }
 
             nint c = Implementation(config);
-            ((delegate* unmanaged<nint, int, void>)Virtual(c)[10])(c, 0);                              // FP16 kernels
             ((delegate* unmanaged<nint, int, nuint, void>)Virtual(c)[42])(c, 0, (nuint)1 << 30);       // workspace limit
             ((delegate* unmanaged<nint, int, void>)Virtual(c)[46])(c, optimization);
             ((delegate* unmanaged<nint, int, void>)Virtual(c)[53])(c, 0);                              // one stream

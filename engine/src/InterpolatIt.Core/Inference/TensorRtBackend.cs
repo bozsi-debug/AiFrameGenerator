@@ -55,7 +55,7 @@ public sealed class TensorRtBackend : IDisposable
             if (!_modelHashes.TryGetValue(model.Path, out hash!))
                 _modelHashes[model.Path] = hash = Convert.ToHexStringLower(SHA256.HashData(File.ReadAllBytes(model.Path)))[..12];
         }
-        return Path.Combine(_cache, $"{model.Id}-{hash}-{width}x{height}-{_gpuKey}-{TensorRtInstallation.Version}-o{Optimization}.plan");
+        return Path.Combine(_cache, $"{model.Id}-{hash}-{width}x{height}-{_gpuKey}-{TensorRtInstallation.Version}-o{Optimization}-typed.plan");
     }
 
     public bool IsCompiled(ModelInfo model, int width, int height) => File.Exists(PlanPath(model, width, height));
@@ -67,16 +67,25 @@ public sealed class TensorRtBackend : IDisposable
         Context.MakeCurrent();
         if (File.Exists(path))
         {
-            try { return new TensorRtSession(this, File.ReadAllBytes(path), width, height); }
+            try { return Checked(new TensorRtSession(this, File.ReadAllBytes(path), width, height), path); }
             catch (InvalidOperationException) { File.Delete(path); throw; }     // damaged, or a driver that refuses it: compiled afresh next time
         }
         byte[] plan = TensorRtApi.Build(_directory, _builderLibrary, File.ReadAllBytes(model.Path), width, height, Optimization, cancel);
-        var session = new TensorRtSession(this, plan, width, height);
+        var session = Checked(new TensorRtSession(this, plan, width, height), null);
         Directory.CreateDirectory(_cache);
         string staged = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
         File.WriteAllBytes(staged, plan);
         File.Move(staged, path, overwrite: true);
         return session;
+    }
+
+    /// <summary>A network that runs but computes wrong motion must never reach the screen.</summary>
+    private static TensorRtSession Checked(TensorRtSession session, string? plan)
+    {
+        if (FlowSelfTest.Run(session) is not string problem) return session;
+        session.Dispose();
+        if (plan is not null) File.Delete(plan);
+        throw new InvalidOperationException($"TensorRT computed wrong results on this graphics card ({problem}). DirectML is used instead.");
     }
 
     public void Dispose() => Context.Dispose();

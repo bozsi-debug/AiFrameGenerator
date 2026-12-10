@@ -32,3 +32,5 @@ Measured on 2026-12-06. The TensorRT column is this script (network only). The o
 | RIFE 4.25, 832 × 448 | 4.5 ms | not measured | 11.7 ms |
 
 For RIFE 4.6 the flow from both engines differed by 0.006–0.008 pixels in the median and at most 0.16 pixels at the 99th percentile. Compiling one network took 41–89 seconds, and lower optimization levels were no faster to compile. TensorRT is the default where it is installed.
+
+Since 1.0.1 networks are built strongly typed: every layer keeps the precision of the ONNX file, and the fp32 warp stays fp32. On the RTX 2080 SUPER this compiled in 28–34 seconds instead of 45–101, ran RIFE 4.6 at 2.5 ms at 768 × 320 and 3.2 ms at 832 × 448 or 960 × 384, and differed from DirectML by 0.04–0.05 pixels at the 99th percentile. Each network must pass `FlowSelfTest` before use.
