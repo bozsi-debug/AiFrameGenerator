@@ -63,6 +63,7 @@ public partial class MainWindow : Window
     private nint _displayWindow = -1;
     private DisplayReport? _display;
     private DateTime _nextDisplayCheck;
+    private InterpolationSession? _recorded;
 
     public MainWindow()
     {
@@ -463,6 +464,13 @@ public partial class MainWindow : Window
         if (_session is { } session)
         {
             EngineStats stats = session.Stats;
+            // --record FILE: what the overlay shows, from the moment it shows generated frames until the session ends.
+            if (_startup.RecordPath is string record && _recorded != session && stats.State == EngineState.Interpolating && stats.Width > 0)
+            {
+                _recorded = session;
+                try { Log($"recording {session.StartRecording(record).Codec} to {record}"); }
+                catch (InvalidOperationException error) { Log("recording failed: " + error.Message); }
+            }
             SourceText.Text = Rate(stats.SourceFps);
             GeneratedText.Text = Rate(stats.Generated.Rate());
             ActualText.Text = Rate(stats.ActualFps);
