@@ -284,6 +284,12 @@ public sealed class FrameScheduler
         }
         if (_slack.HistorySeconds(now) >= CalmPeriod && _slack.MinSlackSinceClear > Guard + _clock.Period + 0.001)
             return Slip(-1, now);
+        // Far more delay than needed, typically after a restart that followed a stall. Continuous pacing glides the
+        // delay instead of stepping it, so it can be given back sooner: the picture otherwise lags the sound by that
+        // much for minutes. Some refreshes of slack stay, so this stops well above the delay that is needed.
+        if (_mode.Kind == PacingKind.Continuous && _slack.HistorySeconds(now) >= SurplusPeriod
+            && _slack.MinSlackSinceClear > Guard + SurplusRefreshes * _clock.Period + 0.001)
+            return Slip(-1, now);
         return 0;
     }
 
@@ -295,6 +301,10 @@ public sealed class FrameScheduler
     public const double InitialCalmPeriod = 30;
 
     public const double MaxCalmPeriod = 320;
+
+    /// <summary>Seconds of slack, and refreshes of it beyond the guard, after which surplus delay is given back.</summary>
+    public const double SurplusPeriod = 3;
+    public const int SurplusRefreshes = 3;
 
     /// <summary>The slack controller never pushes the playback delay beyond this many seconds.</summary>
     public double MaxDelay { get; set; } = 0.125;

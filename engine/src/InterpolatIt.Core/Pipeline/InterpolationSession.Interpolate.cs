@@ -9,8 +9,13 @@ namespace InterpolatIt.Core.Pipeline;
 
 public sealed partial class InterpolationSession
 {
-    /// <summary>An off-grid frame that changes less of the picture than this is a UI blip, not content.</summary>
-    private const float MinorChange = 0.02f;
+    /// <summary>
+    /// An off-grid frame that changes less of the picture than this is the page drawing over the video, not content.
+    /// A film frame changes most of the picture. A subtitle line, the player's controls or the cursor change a strip of
+    /// it, often more than a few percent (a subtitle line on a 3440 x 1440 display is about 5%). Taken as content,
+    /// such a frame broke the cadence lock at every subtitle and the picture stopped and then rushed to catch up.
+    /// </summary>
+    private const float MinorChange = 0.15f;
 
     /// <summary>Accepted frames after which a source that has not locked is treated as free-running. Well beyond
     /// the eleven frames a steady source needs to lock: starting free and locking a moment later costs two

@@ -76,6 +76,30 @@ public class ManualFrameSchedulerTests
         Assert.False(clock.HasMeasuredPeriod);
     }
 
+    [Fact]
+    public void Surplus_delay_after_a_late_restart_is_given_back_within_a_minute()
+    {
+        const double period = 1.0 / 24, display = 1.0 / 200;
+        var clock = new VBlankClock(display);
+        clock.Update(0, 0);
+        var scheduler = new FrameScheduler(clock, 2, manualTargetFps: 200);
+        var plan = new List<PlannedFrame>();
+        // The first frame comes in 80 ms late, as after a stall, which sets a high delay.
+        scheduler.OnSourceFrame(0, new SourceStamp(0, 0, CadenceMode.Locked, period, true), false, 0.080, 0.006, period, plan);
+        double start = scheduler.Delay;
+        for (int id = 1; id <= 24 * 90; id++)
+        {
+            double time = id * period, now = time + 0.004;
+            plan.Clear();
+            scheduler.OnSourceFrame(id, new SourceStamp(time, id, CadenceMode.Locked, period, false), false, now, 0.006, period, plan);
+            foreach (var frame in plan) scheduler.OnFrameReady(frame.Refresh, now + 0.006);
+            scheduler.Control(now);
+        }
+        // The least delay is one source period (41.7 ms) plus capture, generation and the present lead, about 62 ms.
+        Assert.True(start > 0.090, $"start {start}");
+        Assert.InRange(scheduler.Delay, 0.055, 0.075);
+    }
+
     private static (FrameScheduler Scheduler, VBlankClock Clock, List<PlannedFrame> Plan) Schedule(
         double displayHz, int targetFps, int factor = 2, int cutBefore = -1)
     {

@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.2
+
+- Subtitles, player controls and the cursor no longer make the video stop and then rush ahead every few seconds. The browser redraws them between two film frames, and such a frame was taken for a film frame, which broke the frame pacing. In a 50 second test at 200 FPS with a subtitle change every 2 seconds, visible pacing errors fell from 112 to 13.
+- After a hiccup the delay between sound and picture comes back down within about a minute at fixed output rates, instead of staying high for many minutes.
+
 ## 1.0.1
 
 - TensorRT keeps the precision of every part of the model ("strongly typed"). Before, it could lower the warp to 16 bits, which turned the picture into moving black blocks on an RTX 5070 Ti once compilation finished. Networks also compile about three times faster.
