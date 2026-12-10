@@ -7,4 +7,4 @@
 - Keep runtime downloads, caches and configuration portable. Leave machine-wide configuration, startup registration, services, scheduled tasks and other projects untouched.
 - Put capture workers in the launcher-owned Job Object before resuming them. Verify close and forced-exit cleanup without stopping unrelated processes.
 - Capture only the explicitly selected window. Leave installed applications, browser settings, Jellyfin and all server data untouched. The app requires no server endpoint or credentials.
-- Rebuild and smoke-test each working milestone. Commit to local Git and keep the repository private. Keep downloads, executables, media, caches and user data out of Git.
+- Rebuild and smoke-test each working milestone. The repository is public at https://github.com/bozsi-debug/AiFrameGenerator. Commit locally and push only when asked. Keep downloads, executables, media, caches and user data out of Git.

@@ -1,4 +1,2 @@
 * text=auto eol=lf
 *.bat text eol=crlf
-*.ttf binary
-assets/fonts/SourceSans3-LICENSE.md -text whitespace=-blank-at-eol

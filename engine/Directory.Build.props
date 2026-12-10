@@ -20,11 +20,11 @@
     <!-- One predictable output tree: artifacts\bin\<project>\<configuration>\ -->
     <ArtifactsPath>$(MSBuildThisFileDirectory)artifacts</ArtifactsPath>
 
-    <Product>Interpolate-it</Product>
-    <Version>1.1.1</Version>
-    <Authors>Erik Podt</Authors>
-    <Company>Erik Podt</Company>
-    <Copyright>Free and open source under the MIT License</Copyright>
+    <Product>AI Frame Generator</Product>
+    <Version>1.0.0</Version>
+    <Authors>bozsi-debug</Authors>
+    <Company>bozsi-debug</Company>
+    <Copyright>Free and open source under the MIT License. Based on Interpolate-it by Erik Robberts.</Copyright>
     <!-- The version as people see it (About window, file properties), without the commit hash the SDK appends. -->
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
   </PropertyGroup>

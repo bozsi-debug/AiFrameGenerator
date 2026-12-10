@@ -6,7 +6,7 @@ $app = Join-Path $folder 'AIVideoFrameGeneration'
 $zip = Join-Path $root 'dist/AIVideoFrameGeneration-portable.zip'
 New-Item -ItemType Directory -Force $app, (Split-Path -Parent $zip) | Out-Null
 try {
-    Copy-Item (Join-Path $root 'AIVideoFrameGeneration.exe'), (Join-Path $root 'src/QUICKSTART.txt'), (Join-Path $root 'THIRD-PARTY-NOTICES.txt') $app
+    Copy-Item (Join-Path $root 'AIVideoFrameGeneration.exe'), (Join-Path $root 'src/QUICKSTART.txt'), (Join-Path $root 'THIRD-PARTY-NOTICES.txt'), (Join-Path $root 'LICENSE') $app
     New-Item -ItemType Directory (Join-Path $app 'runtime') | Out-Null
     Copy-Item (Join-Path $root 'runtime/FrameGeneration') (Join-Path $app 'runtime') -Recurse
     Get-ChildItem $app -Recurse -Filter *.pdb | Remove-Item
