@@ -1,4 +1,4 @@
-using System.ComponentModel;
+﻿using System.ComponentModel;
 using System.Globalization;
 using System.IO;
 using System.Windows;
@@ -104,6 +104,13 @@ public partial class MainWindow : Window
         _hotkeys = new HotkeyService(this);
         if (!_hotkeys.Register(HotkeyService.Control | HotkeyService.Alt, 0x49, ToggleFrameGeneration))
             HotkeyText.Text = "Ctrl+Alt+I is in use";
+        if (_startup.Benchmark is not null)
+            Dispatcher.BeginInvoke(() =>
+            {
+                var benchmark = new BenchmarkWindow(RunBenchmark) { Owner = this };
+                benchmark.Show();
+                benchmark.Start();
+            }, DispatcherPriority.ApplicationIdle);
         if (_startup.StartOnTitle is string title)
             Dispatcher.BeginInvoke(() =>
             {
@@ -443,6 +450,7 @@ public partial class MainWindow : Window
         PictureGrid.IsEnabled = FilterGrid.IsEnabled = HardwareGrid.IsEnabled = !active && !busy;
         FeatureGrid.IsEnabled = !busy;
         ToggleButton.IsEnabled = !busy;
+        BenchmarkButton.IsEnabled = !active && !busy;
         ToggleButton.Content = FrameGeneration ? (active ? "Turn Frame Generation off" : "Turn Frame Generation on")
             : (active ? "Stop processing" : "Start processing");
     }
@@ -549,6 +557,7 @@ public partial class MainWindow : Window
         if (_closing) return;
         _closing = true;
         _install?.Cancel();
+        _benchmarkCancel?.Cancel();
         _timer.Stop();
         _hotkeys?.Dispose();
         await System.Windows.Threading.Dispatcher.Yield();

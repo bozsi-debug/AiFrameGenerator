@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.0
+
+- **Benchmark button.** It opens a test window with a built-in 24 FPS test film and runs frame generation on it with fixed settings: first with the engine the app uses for playback (TensorRT on NVIDIA RTX cards when installed), then with DirectML for comparison. It takes about a minute. It shows the AI time per frame, the room left for more frames, the displayed FPS, late and dropped frames, GPU load and VRAM.
+- **Share on GitHub.** The result opens as a filled-in GitHub issue in the browser. Nothing is sent by the app; you check it and submit it yourself. **Copy result** puts it on the clipboard for Reddit or forums.
+- `--benchmark [dml|tensorrt]` runs the benchmark at start, for checks from the command line.
+
 ## 1.0.3
 
 - Windows 10 support in beta. The app now starts on Windows 10 version 2004 or newer (22H2 recommended). It has not been tested on Windows 10 yet, so please report how it goes.

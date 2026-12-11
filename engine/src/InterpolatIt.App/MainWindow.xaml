@@ -1,4 +1,4 @@
-<Window x:Class="InterpolatIt.App.MainWindow"
+﻿<Window x:Class="InterpolatIt.App.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="AI Video Frame Generation" Width="720" SizeToContent="Height"
@@ -143,8 +143,12 @@
             </StackPanel>
         </Border>
         <DockPanel Margin="0,14,0,0">
-            <Button DockPanel.Dock="Right" x:Name="AboutButton" Content="About and licenses" VerticalAlignment="Top"
-                    Margin="12,0,0,0" Click="About_Click"/>
+            <StackPanel DockPanel.Dock="Right" Margin="12,0,0,0">
+                <Button x:Name="AboutButton" Content="About and licenses" HorizontalAlignment="Stretch" Click="About_Click"/>
+                <Button x:Name="BenchmarkButton" Content="Benchmark" HorizontalAlignment="Stretch" Margin="0,8,0,0"
+                        Click="Benchmark_Click"
+                        ToolTip="Measures this graphics card with a built-in test film in about a minute. You can share the result on GitHub."/>
+            </StackPanel>
             <StackPanel>
                 <TextBlock Text="System" FontWeight="SemiBold"/>
                 <TextBlock x:Name="SystemText" TextWrapping="Wrap" Foreground="#A5B6AD" Margin="0,4,0,0"

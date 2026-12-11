@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using System.Windows;
 using System.Windows.Threading;
 
@@ -39,6 +39,9 @@ public sealed record StartupOptions(string? StartOnTitle, string? LogPath, doubl
     /// without showing them anywhere, then exit. For looking at the layout from a script.</summary>
     public string? RenderWindowsTo { get; init; }
 
+    /// <summary><c>--benchmark [dml|tensorrt]</c>: runs the benchmark at start (all engines unless one is named).</summary>
+    public string? Benchmark { get; init; }
+
     /// <summary>Nobody is watching: an error is logged and ends the run instead of waiting in a message box.</summary>
     public bool Unattended => ExitAfter > 0;
 
@@ -69,6 +72,8 @@ public sealed record StartupOptions(string? StartOnTitle, string? LogPath, doubl
             NoSettings = args.Any(a => a.Equals("--no-settings", StringComparison.OrdinalIgnoreCase)),
             Enhance = args.Any(a => a.Equals("--enhance", StringComparison.OrdinalIgnoreCase)),
             RenderWindowsTo = Value("render-windows"),
+            Benchmark = args.Contains("--benchmark", StringComparer.OrdinalIgnoreCase)
+                ? Value("benchmark") is string only && !only.StartsWith("--", StringComparison.Ordinal) ? only : "all" : null,
         };
     }
 }
@@ -79,6 +84,20 @@ public partial class App : Application
 
     protected override void OnStartup(StartupEventArgs e)
     {
+        // --benchmark-pattern: this process is only the benchmark's test film (started by the benchmark itself).
+        int pattern = Array.FindIndex(e.Args, a => a.Equals("--benchmark-pattern", StringComparison.OrdinalIgnoreCase));
+        if (pattern >= 0)
+        {
+            nint near = pattern + 1 < e.Args.Length && long.TryParse(e.Args[pattern + 1], out long handle) ? (nint)handle : 0;
+            int parent = pattern + 2 < e.Args.Length && int.TryParse(e.Args[pattern + 2], out int id) ? id : 0;
+            int code = InterpolatIt.Core.Benchmark.BenchmarkPattern.Run(near, parent, window =>
+            {
+                Console.Out.WriteLine(string.Create(CultureInfo.InvariantCulture, $"window {(long)window}"));
+                Console.Out.Flush();
+            });
+            Environment.Exit(code);
+        }
+
         // Numbers are shown and logged the same way everywhere (the readout drawn in the target window has a
         // bitmap font with a decimal point only).
         CultureInfo.DefaultThreadCurrentCulture = CultureInfo.InvariantCulture;

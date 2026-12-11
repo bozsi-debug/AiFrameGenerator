@@ -2,7 +2,9 @@
 
 AI frame generation for any window on Windows. Play a film in your browser, pick its window, and RIFE adds the in-between frames on your graphics card, up to 200 FPS. The browser keeps the sound, subtitles and controls. Everything runs locally.
 
-[**Download the latest release**](https://github.com/bozsi-debug/AiFrameGenerator/releases/latest) · [Quick start](#quick-start) · [Build from source](#build-from-source) · [Results](docs/advanced-frame-generation.md) · [License](LICENSE)
+[**Download the latest release**](https://github.com/bozsi-debug/AiFrameGenerator/releases/latest) · [Quick start](#quick-start) · [Benchmark](docs/benchmarks.md) · [Build from source](#build-from-source) · [Results](docs/advanced-frame-generation.md) · [License](LICENSE)
+
+> **New in 1.1:** a **Benchmark** button. In about a minute it measures how your graphics card runs frame generation, and you can share the result on GitHub with one click. [Results so far](docs/benchmarks.md).
 
 ![The main window while a film plays at 200 FPS](docs/images/main-window.png)
 
@@ -14,6 +16,7 @@ AI frame generation for any window on Windows. Play a film in your browser, pick
 - **Output rates.** Automatic 2×, 3× or 4×, or a fixed 48 to 200 FPS paced to the display's refresh.
 - **Clean cuts.** Scene changes are detected, also in dark and letterboxed films, so different shots are never blended.
 - **Picture.** Optional 21:9, 2.35:1 and 2.39:1 crops and automatic black-bar removal for wide screens. Optional NVIDIA RTX Video upscaling.
+- **Benchmark.** One button plays a built-in test film and measures the AI time per frame, the displayed FPS and dropped frames with every engine the card can run. The result can be shared as a GitHub issue, so cards can be compared.
 - **Honest numbers.** Source, generated and displayed FPS come from capture and display counters. GPU load, VRAM, clocks and temperature come from the NVIDIA driver.
 - **Leaves no trace.** It does not run in the background and does not start with Windows. Closing the window ends every process it started.
 
@@ -24,6 +27,8 @@ AI frame generation for any window on Windows. Play a film in your browser, pick
 3. Double-click `AIVideoFrameGeneration.exe`. The program is not signed, so Windows may warn about an unknown publisher. Click **More info**, then **Run anyway**.
 4. Choose the browser window under **Source window** and click **Turn Frame Generation on**. **Ctrl+Alt+I** switches it on and off.
 5. On an NVIDIA RTX card, click **Download TensorRT from NVIDIA** once for about twice the speed.
+
+6. Optional: click **Benchmark** to measure your card, and **Share on GitHub…** to help others see what to expect from it.
 
 The first time a model and picture size are used with TensorRT, the network is compiled for your card. This takes one to two minutes in the background, and the video keeps playing with DirectML meanwhile.
 
@@ -45,7 +50,9 @@ On an RTX 2080 SUPER with a 3440 × 1440, 200 Hz display, RIFE 4.6 and TensorRT:
 | 120 FPS | 119–121 | 2.5 ms | 33–40% |
 | 200 FPS | 199–200 | 2.4 ms | 50–55% |
 
-A film in a browser ran at 200 FPS for three minutes with an average of 199. See [the measurements](docs/advanced-frame-generation.md), [TensorRT against DirectML](docs/tensorrt-benchmark.md) and [the model comparison](docs/store-readiness.md#models). Only this one graphics card has been tested so far.
+A film in a browser ran at 200 FPS for three minutes with an average of 199. See [the measurements](docs/advanced-frame-generation.md), [TensorRT against DirectML](docs/tensorrt-benchmark.md) and [the model comparison](docs/store-readiness.md#models).
+
+Results from other graphics cards are collected with the Benchmark button: see [the benchmark results](docs/benchmarks.md) and the [shared results](https://github.com/bozsi-debug/AiFrameGenerator/issues?q=label%3Abenchmark).
 
 ## Known limits
 
