@@ -103,8 +103,15 @@ public sealed class WgcCapture : IDisposable
     public bool UpdateIntervalLifted { get; }
     public bool DirtyRegionsAvailable => _dirtyRegions;
 
-    public WgcCapture(GpuDevice gpu, nint hwnd)
+    /// <summary>Frames come as 16-bit floating point scRGB (for a display in HDR) instead of 8-bit BGRA.</summary>
+    public bool HighDynamicRange { get; private set; }
+
+    private DirectXPixelFormat PixelFormat => HighDynamicRange
+        ? DirectXPixelFormat.R16G16B16A16Float : DirectXPixelFormat.B8G8R8A8UIntNormalized;
+
+    public WgcCapture(GpuDevice gpu, nint hwnd, bool highDynamicRange = false)
     {
+        HighDynamicRange = highDynamicRange;
         if (!GraphicsCaptureSession.IsSupported())
             throw new NotSupportedException("Windows.Graphics.Capture is not supported on this system.");
         _gpu = gpu;
@@ -124,7 +131,7 @@ public sealed class WgcCapture : IDisposable
         _item.Closed += OnClosed;
 
         _poolSize = _item.Size;
-        _pool = Direct3D11CaptureFramePool.CreateFreeThreaded(_winrtDevice, DirectXPixelFormat.B8G8R8A8UIntNormalized, PoolBuffers, _poolSize);
+        _pool = Direct3D11CaptureFramePool.CreateFreeThreaded(_winrtDevice, PixelFormat, PoolBuffers, _poolSize);
         _pool.FrameArrived += OnFrameArrived;
 
         _session = _pool.CreateCaptureSession(_item);
@@ -170,7 +177,7 @@ public sealed class WgcCapture : IDisposable
         if (size.Width > 0 && size.Height > 0 && (size.Width != _poolSize.Width || size.Height != _poolSize.Height))
         {
             _poolSize = size;
-            _pool.Recreate(_winrtDevice, DirectXPixelFormat.B8G8R8A8UIntNormalized, PoolBuffers, size);
+            _pool.Recreate(_winrtDevice, PixelFormat, PoolBuffers, size);
         }
 
         int dirtyCount = -1;
@@ -193,6 +200,16 @@ public sealed class WgcCapture : IDisposable
         nint texturePointer = access.GetInterface(in IidTexture2D);
         captured = new CapturedFrame(frame, new ID3D11Texture2D(texturePointer), dirtyCount, dirtyArea);
         return true;
+    }
+
+    /// <summary>Switches between 8-bit and 16-bit frames (HDR switched on or off). Frames already in the pool keep
+    /// their format: look at each frame's texture.</summary>
+    public void SetHighDynamicRange(bool on)
+    {
+        if (on == HighDynamicRange || _closed) return;
+        HighDynamicRange = on;
+        try { _pool.Recreate(_winrtDevice, PixelFormat, PoolBuffers, _poolSize); }
+        catch (Exception e) when (e is COMException or ObjectDisposedException) { }
     }
 
     public void Dispose()

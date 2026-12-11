@@ -63,12 +63,15 @@ public sealed partial class InterpolationSession
             StrictGpu = Options.StrictGpu,
         };
 
-        using var capture = new WgcCapture(ctx.Gpu, Options.TargetWindow);
+        using var color = new DisplayColorWatch(Options.TargetWindow);
+        using var capture = new WgcCapture(ctx.Gpu, Options.TargetWindow, color.Current.Hdr || Options.ForceHdrCapture);
         // Keep enough textures for the playback delay and the frames currently being processed.
         // Use the display cap so a high request on a slower monitor does not enlarge the texture pool.
         double initialRefresh = stats.RefreshHz;
-        int manualCapacity = Options.ManualTargetFps is int targetFps
-            ? (int)Math.Ceiling(Math.Min(targetFps, initialRefresh > 0 ? initialRefresh : targetFps) * ctx.Scheduler.MaxDelay) + 3 : 0;
+        int manualCapacity = Options.FollowDisplay
+            ? (int)Math.Ceiling((initialRefresh > 0 ? initialRefresh : 60) * ctx.Scheduler.MaxDelay) + 3
+            : Options.ManualTargetFps is int targetFps
+                ? (int)Math.Ceiling(Math.Min(targetFps, initialRefresh > 0 ? initialRefresh : targetFps) * ctx.Scheduler.MaxDelay) + 3 : 0;
         using var store = new FrameStore(ctx.Gpu, realCapacity: Math.Max(12, manualCapacity),
             generatedCapacity: Math.Max(16, manualCapacity));
         using var analyzer = new FrameAnalyzer(ctx.Gpu);
@@ -115,6 +118,15 @@ public sealed partial class InterpolationSession
         double nextBudgetCheck = Qpc.Now + 4;
         long missedAtBudgetCheck = 0;
         int configuredBudget = 0;
+        // Following the display: whether the card keeps up is judged over two checks in a row, so that a moment of
+        // load elsewhere (a window opening) does not halve the rate for the rest of the session.
+        double nextRateCheck = Qpc.Now + 8;
+        long missedAtRateCheck = 0;
+        int strainedChecks = 0;
+        // A lowered rate is tried again after a calm minute (the load may have come from another application). When
+        // that fails within half a minute, the card simply cannot do it and the rate stays lowered.
+        double calmSince = double.NaN, raisedAt = double.NegativeInfinity;
+        bool stayLowered = false;
         int inferenceWidth = 0, inferenceHeight = 0;
         var repeats = new RepeatFilter();
 
@@ -219,13 +231,16 @@ public sealed partial class InterpolationSession
                     using (frame)
                     {
                         stats.Arrived.Mark();
+                        FollowDisplayColor(color, capture, store);
                         int w = frame!.ContentWidth, h = frame.ContentHeight;
                         double budgetTime = Qpc.Now;
                         if (tensorRt?.IsCompiling == true)
                         {
                             // Compiling loads the GPU and DirectML is the slower engine: neither says what TensorRT can do.
-                            missedAtBudgetCheck = stats.Misses + stats.LatePresents;
+                            missedAtBudgetCheck = missedAtRateCheck = stats.Misses + stats.LatePresents;
                             nextBudgetCheck = budgetTime + 4;
+                            nextRateCheck = budgetTime + 8;
+                            strainedChecks = 0;
                         }
                         if (Options.AutomaticProfile && configuredBudget == maxPixels &&
                             maxPixels > InferenceSizing.Tiers[0] && budgetTime >= nextBudgetCheck &&
@@ -237,10 +252,53 @@ public sealed partial class InterpolationSession
                             {
                                 maxPixels = InferenceSizing.Lower(maxPixels);
                                 discardBefore = budgetTime;
+                                nextRateCheck = budgetTime + 8;     // a smaller network first, then a lower rate
+                                strainedChecks = 0;
                                 Trace($"automatic inference budget lowered to {maxPixels} pixels");
                             }
                             missedAtBudgetCheck = missed;
                             nextBudgetCheck = budgetTime + 4;
+                        }
+
+                        if (Options.FollowDisplay && budgetTime >= nextRateCheck)
+                        {
+                            nextRateCheck = budgetTime + 4;
+                            long missed = stats.Misses + stats.LatePresents;
+                            if (stats.State == EngineState.Interpolating && stats.SourceFps > 0 && stats.InferenceMs > 0 &&
+                                stats.TargetFps > 0 && (!Options.AutomaticProfile || maxPixels <= InferenceSizing.Tiers[0]))
+                            {
+                                int spacing;
+                                double refreshHz;
+                                lock (ctx.Timing)
+                                {
+                                    spacing = ctx.Scheduler.FixedSpacing;
+                                    refreshHz = 1.0 / ctx.Clock.Period;
+                                }
+                                double lower = refreshHz / (spacing + 1);
+                                bool strained = PacingPolicy.DisplayRateStrained(missed - missedAtRateCheck, 4, stats.TargetFps, stats.SourceFps, stats.InferenceMs);
+                                strainedChecks = strained ? strainedChecks + 1 : 0;
+                                if (strained || double.IsNaN(calmSince)) calmSince = budgetTime;
+                                if (strainedChecks >= 2 && lower > 1.05 * stats.SourceFps)
+                                {
+                                    if (budgetTime - raisedAt < 30) stayLowered = true;
+                                    lock (ctx.Timing) ctx.Scheduler.FixedSpacing = spacing + 1;
+                                    stats.TargetNote = string.Create(System.Globalization.CultureInfo.InvariantCulture,
+                                        $"Output lowered to {lower:F0} FPS: the graphics card could not keep up with {refreshHz:F0} FPS.");
+                                    Trace($"display rate lowered to every {spacing + 1}. refresh ({lower:F1} fps)");
+                                    strainedChecks = 0;
+                                    calmSince = budgetTime;
+                                }
+                                else if (spacing > 1 && !stayLowered && budgetTime - calmSince >= 60 &&
+                                         stats.InferenceMs / 1000 * Math.Max(0, refreshHz / (spacing - 1) - stats.SourceFps) < 0.6)
+                                {
+                                    lock (ctx.Timing) ctx.Scheduler.FixedSpacing = spacing - 1;
+                                    stats.TargetNote = spacing - 1 == 1 ? null : string.Create(System.Globalization.CultureInfo.InvariantCulture,
+                                        $"Output lowered to {refreshHz / (spacing - 1):F0} FPS: the graphics card could not keep up with {refreshHz:F0} FPS.");
+                                    Trace($"display rate raised to every {spacing - 1}. refresh");
+                                    raisedAt = calmSince = budgetTime;
+                                }
+                            }
+                            missedAtRateCheck = missed;
                         }
 
                         // ---- (re)configure for the window size ---------------------------------------------
@@ -337,8 +395,10 @@ public sealed partial class InterpolationSession
                             // A caret blink or a hover highlight between two content frames. The next content
                             // frame is a complete picture and contains it, so nothing is lost by skipping it.
                             // A faint redraw (an ambient glow) says nothing about the film's rate: it does not
-                            // count towards giving up the lock.
-                            if (!FaintRedrawGate.IsFaint(fs)) estimator.NoteDropped();
+                            // count towards giving up the lock - unless nothing else has been accepted for a while
+                            // (a dark, slow scene can change as little as a glow, and the lock may be stale).
+                            if (!FaintRedrawGate.IsFaint(fs) || Qpc.Now - lastAcceptedAt > Math.Max(4 * ctx.SourcePeriod, 0.25))
+                                estimator.NoteDropped();
                             stats.CountOffGrid();
                             stored.Id = -1;
                             continue;
@@ -404,16 +464,22 @@ public sealed partial class InterpolationSession
                         // (Nor while there is no period at all: right after a gap in the source the estimator has
                         // no interval yet, and a plan made with "not a number" asked for the other network.)
                         bool cadenceKnown = (locked || accepted >= FramesBeforeFreeMode) && period > 0;
-                        if (Options.ManualTargetFps.HasValue && stats.RefreshHz <= 0) { id++; continue; }
+                        if ((Options.ManualTargetFps.HasValue || Options.FollowDisplay) && stats.RefreshHz <= 0) { id++; continue; }
 
                         // ---- the network for this cadence, built on first need ------------------------------
                         if (flow is null)
                         {
                             if (!cadenceKnown) { id++; continue; }
                             double refresh;
-                            lock (ctx.Timing) refresh = ctx.Clock.Period;
-                            var initialPacing = PacingPolicy.Select(period, refresh, Options.Factor, locked,
-                                manualTargetFps: Options.ManualTargetFps);
+                            int fixedSpacing;
+                            lock (ctx.Timing)
+                            {
+                                refresh = ctx.Clock.Period;
+                                fixedSpacing = ctx.Scheduler.FixedSpacing;
+                            }
+                            var initialPacing = fixedSpacing > 0
+                                ? PacingPolicy.Select(period, refresh, Options.Factor, locked, fixedSpacing)
+                                : PacingPolicy.Select(period, refresh, Options.Factor, locked, manualTargetFps: ctx.Scheduler.ManualTargetFps);
                             model = initialPacing.Kind == PacingKind.Continuous ? anyTimestep : chosen;
                             Trace($"cadence known ({(locked ? $"locked at {1 / period:F2} fps" : "free")}): preparing {model.Id}");
                             flow = SessionFor(model, inferenceWidth, inferenceHeight);      // seconds, the first time
@@ -693,6 +759,20 @@ public sealed partial class InterpolationSession
     /// saved). The position error is at most this fraction of the motion between two frames.
     /// </summary>
     private static double EpsilonFor(ModelInfo model) => Math.Clamp(model.MinTimestep - 0.005, 0.02, 0.2);
+
+    /// <summary>Keeps the capture format and the HDR scale in step with the source window's display.</summary>
+    private void FollowDisplayColor(DisplayColorWatch color, WgcCapture capture, FrameStore store)
+    {
+        DisplayColor current = color.Current;
+        if (current.Hdr != capture.HighDynamicRange && !Options.ForceHdrCapture)
+        {
+            Trace(current.Hdr ? $"display in HDR, SDR white {current.SdrWhiteNits:F0} nits: 16-bit capture" : "display in SDR: 8-bit capture");
+            capture.SetHighDynamicRange(current.Hdr);
+        }
+        store.CaptureScale = current.CaptureScale;
+        _ctx.Stats.Hdr = current.Hdr;
+        _ctx.Stats.SdrWhiteNits = current.Hdr ? current.SdrWhiteNits : 0;
+    }
 
     private readonly double _traceStart = Qpc.Now;
 

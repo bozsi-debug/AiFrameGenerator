@@ -317,4 +317,26 @@ public class CadenceEstimatorTests
         Assert.InRange(estimator.Period, 1.0 / 60 * 0.99, 1.0 / 60 * 1.01);
         Assert.True(accepted > 60 + 150, $"only {accepted} frames accepted");
     }
+
+    [Theory]
+    [InlineData(24, 200)]
+    [InlineData(24, 144)]
+    [InlineData(30, 60)]
+    public void A_source_that_shifts_its_phase_is_found_again_when_every_frame_is_off_the_grid(double fps, double hz)
+    {
+        // A hiccup moves the source by half a frame: from then on no arrival is on the old grid. The pipeline drops
+        // every off-grid arrival that changes little of the picture, so the estimator itself has to let one through.
+        double shift = 0.5 / fps;
+        var captures = Sim.Captures(fps, hz, 400).Select((c, n) => n < 200 ? c : Math.Ceiling((c + shift) * hz - 1e-9) / hz).ToArray();
+        var estimator = new CadenceEstimator(1.0 / hz);
+        int acceptedAfterShift = 0;
+        for (int n = 0; n < captures.Length; n++)
+        {
+            if (estimator.Classify(captures[n]) == GridClass.OffGrid) { estimator.NoteDropped(); continue; }
+            estimator.Accept(captures[n]);
+            if (n >= 200) acceptedAfterShift++;
+        }
+        Assert.Equal(CadenceMode.Locked, estimator.Mode);
+        Assert.True(acceptedAfterShift > 150, $"only {acceptedAfterShift} of 200 frames accepted after the shift");
+    }
 }

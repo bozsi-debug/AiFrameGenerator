@@ -148,6 +148,9 @@
                 <Button x:Name="BenchmarkButton" Content="Benchmark" HorizontalAlignment="Stretch" Margin="0,8,0,0"
                         Click="Benchmark_Click"
                         ToolTip="Measures this graphics card with a built-in test film in about a minute. You can share the result on GitHub."/>
+                <Button x:Name="DiagnosticsButton" Content="Copy diagnostics" HorizontalAlignment="Stretch" Margin="0,8,0,0"
+                        Click="Diagnostics_Click"
+                        ToolTip="Copies the system details, the present status and the log of this run to the clipboard, to paste into a GitHub issue or a message. No window titles, file names or user names."/>
             </StackPanel>
             <StackPanel>
                 <TextBlock Text="System" FontWeight="SemiBold"/>

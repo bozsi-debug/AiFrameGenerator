@@ -52,6 +52,11 @@ public sealed class FrameStore : IDisposable
     private readonly int _realCapacity, _generatedCapacity;
     private GpuFrame[] _real = [], _generated = [];
     private int _nextReal, _nextGenerated;
+    private HdrConverter? _hdr;
+
+    /// <summary>Factor applied to 16-bit (HDR) captures to bring the window's white to 1.0; see
+    /// <see cref="DisplayColor.CaptureScale"/>. 8-bit captures are copied as they are.</summary>
+    public float CaptureScale { get; set; } = 1f;
 
     public int Width { get; private set; }
     public int Height { get; private set; }
@@ -83,10 +88,15 @@ public sealed class FrameStore : IDisposable
         var slot = _real[_nextReal];
         _nextReal = (_nextReal + 1) % _real.Length;
         int w = Math.Min(captured.ContentWidth, Width), h = Math.Min(captured.ContentHeight, Height);
-        using (_gpu.UseContext())
+        if (captured.Texture.Description.Format == Format.R16G16B16A16_Float)
+            (_hdr ??= new HdrConverter(_gpu)).Convert(captured.Texture, w, h, slot.Target, CaptureScale);
+        else
         {
-            _gpu.Context.CopySubresourceRegion(slot.Texture, 0, 0, 0, 0, captured.Texture, 0,
-                new Vortice.Mathematics.Box(0, 0, 0, w, h, 1));
+            using (_gpu.UseContext())
+            {
+                _gpu.Context.CopySubresourceRegion(slot.Texture, 0, 0, 0, 0, captured.Texture, 0,
+                    new Vortice.Mathematics.Box(0, 0, 0, w, h, 1));
+            }
         }
         slot.Id = id;
         slot.Time = captured.Time;
@@ -118,5 +128,9 @@ public sealed class FrameStore : IDisposable
         _generated = [];
     }
 
-    public void Dispose() => Release();
+    public void Dispose()
+    {
+        Release();
+        _hdr?.Dispose();
+    }
 }

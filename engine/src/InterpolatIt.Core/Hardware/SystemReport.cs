@@ -23,7 +23,14 @@ public sealed record NvidiaReading(string? Driver, uint? TemperatureC, uint? Cor
     uint? LoadPercent, ulong? VramUsedMiB);
 
 /// <summary>A display and the refresh rate Windows has set for it.</summary>
-public sealed record DisplayReport(string Device, int Width, int Height, int RefreshHz);
+public sealed record DisplayReport(string Device, int Width, int Height, int RefreshHz)
+{
+    /// <summary>Windows HDR is on for this display.</summary>
+    public bool Hdr { get; init; }
+
+    /// <summary>"SDR content brightness" in nits while HDR is on, otherwise 0.</summary>
+    public int SdrWhiteNits { get; init; }
+}
 
 /// <summary>
 /// What the System block shows, in a form other features can store or send. It holds no names of windows, files or
@@ -57,7 +64,12 @@ public static class Displays
         var mode = new DEVMODEW { Size = (ushort)Marshal.SizeOf<DEVMODEW>() };
         // A frequency of 0 or 1 means "the hardware's default", which says nothing.
         if (!EnumDisplaySettingsW(info.Device, -1, ref mode) || mode.Frequency <= 1) return null;
-        return new DisplayReport(info.Device, (int)mode.Width, (int)mode.Height, (int)mode.Frequency);
+        var color = Capture.DisplayColor.Of(window);
+        return new DisplayReport(info.Device, (int)mode.Width, (int)mode.Height, (int)mode.Frequency)
+        {
+            Hdr = color.Hdr,
+            SdrWhiteNits = color.Hdr ? (int)Math.Round(color.SdrWhiteNits) : 0,
+        };
     }
 
     [StructLayout(LayoutKind.Explicit, Size = 220, CharSet = CharSet.Unicode)]

@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.2.0
+
+- **Match display.** The new default output cadence puts a frame on every refresh of the display the video is on: 120, 144, 165, 200, 240 Hz or any other rate. A film whose rate divides the display's rate (24 FPS on 144 or 240 Hz) gets exact in-between steps. Settings from earlier versions keep a chosen fixed rate; the former automatic multiplier becomes Match display and is still available as **Source × multiplier**. The fixed rates now include the display's own rate as well.
+- When the graphics card cannot keep up with the display's rate, the output steps down to every second refresh (for example 144 → 72 FPS) instead of showing late frames, and says so. After a calm minute it tries the full rate again. In a test with a deliberately overloaded card on a 200 Hz display it stepped down to 100 FPS after 13 seconds and then showed 100 of 100 frames with no late ones.
+- **HDR displays.** With Windows HDR on, the picture was about three times too bright and washed out, with clipped whites (reported on an RTX 5080). The app now detects HDR on the video's display, captures 16-bit frames and scales them back with Windows' "SDR content brightness", so the picture looks as it does in the browser. Switching HDR on or off while it runs is followed within two seconds. The System block shows HDR and the brightness level. Highlights of HDR videos above SDR white are clipped.
+- **Why is the output below target?** The status block now names the most likely cause: TensorRT still being prepared, a display with variable refresh, the card at its limit, another application using the card, or Windows showing fewer frames than were handed over.
+- **Copy diagnostics** puts the system details, the present status and the log of the run on the clipboard, to paste into a GitHub issue. It contains no window titles, file names or user names.
+- Fixed: when a video's timing shifted by half a frame (a hiccup in the player), the picture could stop updating until frame generation was switched off and on, because every following frame was taken for a redraw between frames.
+- Command line: `--target-fps display` in the app and the CLI, `--max-pixels` and `--force-16bit` in the CLI.
+
 ## 1.1.1
 
 - Films on YouTube no longer stutter when **Ambient mode** is on. YouTube repaints a faint glow around the player about 15 times a second, and these redraws were taken for film frames: a 24 FPS film looked like 33 to 40 FPS of uneven frames, the frame pacing could not lock onto it and the delay kept growing. Such faint redraws are now skipped, also before the pacing has locked, as long as the film itself is moving. On a test pattern with the same glow the source is now detected as 24 FPS and locked, with no late frames (before: 33 to 40 FPS, unlocked).

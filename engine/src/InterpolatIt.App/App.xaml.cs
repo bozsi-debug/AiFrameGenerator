@@ -15,6 +15,9 @@ public sealed record StartupOptions(string? StartOnTitle, string? LogPath, doubl
     /// <summary><c>--pacing-log FILE</c>: the engine's per-refresh log (numbers only), one file per start.</summary>
     public string? PacingLogPath { get; init; }
     public int? TargetFps { get; init; }
+
+    /// <summary><c>--target-fps display</c>: output at the display's refresh rate.</summary>
+    public bool FollowDisplay { get; init; }
     public string? Profile { get; init; }
     public string? Engine { get; init; }
     public bool UpscaleOnly { get; init; }
@@ -60,6 +63,7 @@ public sealed record StartupOptions(string? StartOnTitle, string? LogPath, doubl
         {
             PacingLogPath = Value("pacing-log"),
             TargetFps = targetFps > 0 ? targetFps : null,
+            FollowDisplay = string.Equals(Value("target-fps"), "display", StringComparison.OrdinalIgnoreCase),
             Profile = Value("profile"),
             Engine = Value("engine"),
             UpscaleOnly = args.Contains("--upscale-only", StringComparer.OrdinalIgnoreCase),

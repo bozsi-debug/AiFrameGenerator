@@ -38,5 +38,7 @@ Shared results: [issues labelled benchmark](https://github.com/bozsi-debug/AiFra
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | RTX 2080 SUPER 8 GB, driver 621.47 | 3440 × 1440, 200 Hz | TensorRT | 3.0 (3.2) | 832×448 | 330 | 100 | 100 | 1 | 0 | 33 % | 1.1.0 |
 | RTX 2080 SUPER 8 GB, driver 621.47 | 3440 × 1440, 200 Hz | DirectML | 4.9 (5.0) | 768×448 | 205 | 100 | 99.9 | 0 | 2 | 49 % | 1.1.0 |
+| RTX 5080 16 GB, driver 621.47 | 2560 × 1440, 144 Hz, HDR | TensorRT | 1.4 (1.6) | 832×448 | 691 | 72 | 62 | 1 | 0 | 15 % | 1.1.1 |
+| RTX 5080 16 GB, driver 621.47 | 2560 × 1440, 144 Hz, HDR | DirectML | 1.8 (1.9) | 768×448 | 543 | 72 | 71.7 | 2 | 1 | 15 % | 1.1.1 |
 
-Measured on 2026-12-11 on Windows 11. More cards are added here from shared results.
+Measured on 2026-12-11 on Windows 11. More cards are added here from shared results ([RTX 5080](https://github.com/bozsi-debug/AiFrameGenerator/issues/2)). The RTX 5080 ran with Windows HDR on, which version 1.1.1 did not handle yet; its TensorRT run showed 62 of 72 FPS although the AI needed only 1.4 ms per frame, so that row is worth measuring again with 1.2.

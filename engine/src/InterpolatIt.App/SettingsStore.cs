@@ -15,6 +15,10 @@ internal sealed class Settings
     public string Profile { get; set; } = "auto";
     public int Factor { get; set; } = 2;
     public int? TargetFps { get; set; }
+
+    /// <summary>"display" (the display's own refresh rate), "multiplier" (Factor) or "fixed" (TargetFps). Absent in
+    /// settings saved before 1.2: those keep a fixed rate, and the former automatic multiplier becomes "display".</summary>
+    public string? Cadence { get; set; }
     public bool FrameGeneration { get; set; } = true;
     public bool Upscaling { get; set; }
     public bool SceneChanges { get; set; } = true;
@@ -43,10 +47,18 @@ internal static class SettingsStore
         try
         {
             if (File.Exists(SettingsPath))
-                return JsonSerializer.Deserialize<Settings>(File.ReadAllText(SettingsPath)) ?? new Settings();
+                return Upgrade(JsonSerializer.Deserialize<Settings>(File.ReadAllText(SettingsPath)) ?? new Settings());
         }
         catch (Exception error) when (error is IOException or JsonException or UnauthorizedAccessException) { }
-        return new Settings();
+        return Upgrade(new Settings());
+    }
+
+    internal static Settings Upgrade(Settings settings)
+    {
+        if (settings.Cadence is not ("display" or "multiplier" or "fixed"))
+            settings.Cadence = settings.TargetFps is null ? "display" : "fixed";
+        if (settings.Cadence == "fixed" && settings.TargetFps is null) settings.Cadence = "display";
+        return settings;
     }
 
     public static void Save(Settings settings)

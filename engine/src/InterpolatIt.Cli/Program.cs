@@ -51,6 +51,8 @@ internal static class Program
               run    --title TEXT | --hwnd 0xHEX   cover the window with the overlay
                      [--passthrough]               delay line without AI (capture -> overlay)
                      [--factor 2|3|4] [--model ID] [--backend nv|dml|cpu]
+                     [--target-fps N|display]      fixed output rate, or the display's own rate
+                     [--max-pixels N]              largest inference size in pixels (default 1280x704)
                      [--seconds S] [--log FILE] [--quiet]
                      [--hud]                       show the detected/target/actual fps readout
                      [--enhance]                   clean up compressed video (the graphics driver's enhancement)
@@ -60,6 +62,7 @@ internal static class Program
                      [--record FILE [--record-after S] [--record-for S] [--no-sound]]   MP4 of what the window
                                                    shows, with the sound of its application
                      [--trace] [--dump-frames DIR]                         diagnostics
+                     [--force-16bit]               16-bit (HDR) capture path on any display
                      [--phase 0..1] [--sync 0|1] [--no-calibrate]   presentation timing experiments
             """);
         return 2;

@@ -4,7 +4,7 @@ AI frame generation for any window on Windows. Play a film in your browser, pick
 
 [**Download the latest release**](https://github.com/bozsi-debug/AiFrameGenerator/releases/latest) · [Quick start](#quick-start) · [Benchmark](docs/benchmarks.md) · [Build from source](#build-from-source) · [Results](docs/advanced-frame-generation.md) · [License](LICENSE)
 
-> **New in 1.1:** a **Benchmark** button. In about a minute it measures how your graphics card runs frame generation, and you can share the result on GitHub with one click. [Results so far](docs/benchmarks.md).
+> **New in 1.2:** the output matches your display's refresh rate by default (144, 165, 240 Hz or any other), HDR displays show the right brightness, and the app tells you why the output is below target. **Copy diagnostics** helps with bug reports. The **Benchmark** button from 1.1 measures your card in about a minute: [results so far](docs/benchmarks.md).
 
 ![The main window while a film plays at 200 FPS](docs/images/main-window.png)
 
@@ -13,11 +13,12 @@ AI frame generation for any window on Windows. Play a film in your browser, pick
 - **Any window.** Windows Graphics Capture reads the selected window, and a click-through overlay shows the result in the same place, also in fullscreen. Nothing is installed into the browser or the player.
 - **RIFE 4.6 to 4.26.** Nine versions to choose from, including two lite ones. RIFE 4.6 is the default.
 - **TensorRT or DirectML.** NVIDIA RTX cards run the network with TensorRT after a one-click download from NVIDIA. Every other DirectX 12 card uses DirectML.
-- **Output rates.** Automatic 2×, 3× or 4×, or a fixed 48 to 200 FPS paced to the display's refresh.
+- **Output rates.** By default a frame on every refresh of your display, whatever its rate. Or 2×, 3× or 4× the source, or a fixed rate from 48 FPS up to the display's own. When the card cannot keep up, the output steps down to every second refresh instead of stuttering.
+- **HDR displays.** With Windows HDR on, frames are captured in 16 bits and shown at the same brightness as in the browser.
 - **Clean cuts.** Scene changes are detected, also in dark and letterboxed films, so different shots are never blended.
 - **Picture.** Optional 21:9, 2.35:1 and 2.39:1 crops and automatic black-bar removal for wide screens. Optional NVIDIA RTX Video upscaling.
 - **Benchmark.** One button plays a built-in test film and measures the AI time per frame, the displayed FPS and dropped frames with every engine the card can run. The result can be shared as a GitHub issue, so cards can be compared.
-- **Honest numbers.** Source, generated and displayed FPS come from capture and display counters. GPU load, VRAM, clocks and temperature come from the NVIDIA driver.
+- **Honest numbers.** Source, generated and displayed FPS come from capture and display counters. GPU load, VRAM, clocks and temperature come from the NVIDIA driver. When the output is below target, the status block says why, and **Copy diagnostics** copies the details for a bug report.
 - **Leaves no trace.** It does not run in the background and does not start with Windows. Closing the window ends every process it started.
 
 ## Quick start

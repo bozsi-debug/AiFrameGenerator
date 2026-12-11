@@ -44,6 +44,17 @@ public sealed class FrameScheduler
 
     public int? ManualTargetFps { get; }
 
+    /// <summary>Output on every <c>FixedSpacing</c>-th refresh whatever the source's rate (1 = the display's own
+    /// rate), or 0 to choose the spacing from <see cref="Factor"/>. Ignored when a manual target is set. A change
+    /// takes effect at the next source frame (which re-anchors the plan).</summary>
+    public int FixedSpacing
+    {
+        get => _fixedSpacing;
+        set => _fixedSpacing = value >= 0 ? value : throw new ArgumentOutOfRangeException(nameof(value));
+    }
+
+    private int _fixedSpacing;
+
     /// <summary>L: a frame presented during refresh interval u is the one on screen for refresh u + L. What a
     /// "refresh" is anchored to (the compositor's tick or the glass) is the caller's convention, as long as the
     /// source timestamps use the same one; the lag is measured, not assumed (see OnLagChanged).</summary>
@@ -123,6 +134,8 @@ public sealed class FrameScheduler
     {
         if (ManualTargetFps is int target)
             return PacingPolicy.Select(period, _clock.Period, Factor, locked, manualTargetFps: target);
+        if (_fixedSpacing > 0)
+            return PacingPolicy.Select(period, _clock.Period, Factor, locked, _fixedSpacing);
 
         // Keep the current slot spacing unless the exact value has clearly moved on: the measured periods wobble,
         // and 24 fps "x2" on 120 Hz sits exactly between two spacings (2.5 refreshes per output frame).

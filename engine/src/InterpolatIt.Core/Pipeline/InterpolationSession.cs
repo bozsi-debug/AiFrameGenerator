@@ -103,7 +103,7 @@ public sealed partial class InterpolationSession : IDisposable
     private InterpolationSession(EngineOptions options)
     {
         Options = options;
-        if (options.ManualTargetFps is int targetFps && !PacingPolicy.ManualTargetFpsOptions.Contains(targetFps))
+        if (!options.FollowDisplay && options.ManualTargetFps is int targetFps && targetFps is < PacingPolicy.MinManualTargetFps or > PacingPolicy.MaxManualTargetFps)
             throw new ArgumentOutOfRangeException(nameof(options), "Choose a supported manual frame rate.");
         nint hwnd = options.TargetWindow;
         var tracker = new WindowTracker(hwnd);
@@ -116,9 +116,10 @@ public sealed partial class InterpolationSession : IDisposable
         double refreshPeriod = DisplayClock.MeasureRefreshPeriod(out bool measuredRefresh);
         var clock = new VBlankClock(refreshPeriod, measuredRefresh);
         // The presenter keeps verifying the measured lag with DXGI frame statistics.
-        var scheduler = new FrameScheduler(clock, options.Factor, lag: 2, manualTargetFps: options.ManualTargetFps)
+        var scheduler = new FrameScheduler(clock, options.Factor, lag: 2, manualTargetFps: options.FollowDisplay ? null : options.ManualTargetFps)
         {
             Phase = Math.Clamp(options.PresentPhase, 0.05, 0.95),
+            FixedSpacing = options.FollowDisplay ? 1 : 0,
         };
         var gpu = GpuDevice.Create(options.AdapterLuid);
         string gpuPriority = options.RaiseGpuPriority ? gpu.RaiseSchedulingPriority() : "not raised";
@@ -144,7 +145,8 @@ public sealed partial class InterpolationSession : IDisposable
             Stats = new EngineStats
             {
                 RefreshHz = measuredRefresh ? 1.0 / refreshPeriod : 0,
-                RequestedTargetFps = options.ManualTargetFps,
+                RequestedTargetFps = options.FollowDisplay ? null : options.ManualTargetFps,
+                FollowsDisplay = options.FollowDisplay,
                 GpuPriority = gpuPriority,
             },
             Log = _log,
@@ -227,7 +229,8 @@ public sealed partial class InterpolationSession : IDisposable
     private void RunPassthrough()
     {
         var ctx = _ctx;
-        using var capture = new WgcCapture(ctx.Gpu, Options.TargetWindow);
+        using var color = new DisplayColorWatch(Options.TargetWindow);
+        using var capture = new WgcCapture(ctx.Gpu, Options.TargetWindow, color.Current.Hdr || Options.ForceHdrCapture);
         using var store = new FrameStore(ctx.Gpu, realCapacity: 8, generatedCapacity: 1);
         using var upscaler = new UpscalePipeline(ctx);
         WaitHandle[] handles = [capture.FrameSignal, ctx.Stop.Token.WaitHandle];
@@ -246,6 +249,7 @@ public sealed partial class InterpolationSession : IDisposable
                 using (frame)
                 {
                     ctx.Stats.Arrived.Mark();
+                    FollowDisplayColor(color, capture, store);
                     if (!ctx.Enabled) continue;
                     int w = frame!.ContentWidth, h = frame.ContentHeight;
                     if (w != store.Width || h != store.Height)

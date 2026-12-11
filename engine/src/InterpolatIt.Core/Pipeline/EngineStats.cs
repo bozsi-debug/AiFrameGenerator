@@ -90,6 +90,18 @@ public sealed class EngineStats
     /// <summary>Requested manual rate, or null when pacing uses a source multiplier.</summary>
     public int? RequestedTargetFps { get; internal set; }
 
+    /// <summary>The source window's display is in HDR: frames are captured in 16 bits and scaled back to SDR.</summary>
+    public bool Hdr { get; internal set; }
+
+    /// <summary>Windows' "SDR content brightness" of that display in nits; 0 when it is not in HDR.</summary>
+    public double SdrWhiteNits { get; internal set; }
+
+    /// <summary>The output follows the display's refresh rate (see <see cref="EngineOptions.FollowDisplay"/>).</summary>
+    public bool FollowsDisplay { get; internal set; }
+
+    /// <summary>Why the output runs below the display's rate although it was asked to follow it; null otherwise.</summary>
+    public string? TargetNote { get; internal set; }
+
     /// <summary>The measured display refresh rate is below the requested manual rate.</summary>
     public bool TargetFpsLimited => RequestedTargetFps is int requested && RefreshHz > 0 &&
         PacingPolicy.IsManualTargetLimited(requested, 1.0 / RefreshHz);
@@ -171,6 +183,7 @@ public sealed class EngineStats
             $"{Width}x{Height} | per s: arrived {Arrived.Rate():F0} accepted {Accepted.Rate():F0} generated {Generated.Rate():F0} presented {Presented.Rate():F0} shown {ActualFps:F0} | " +
             $"dropped: dup {Duplicates} off-grid {OffGridDropped} minor {MinorDropped} | late {LatePresents} stale {StaleDropped} miss {Misses} | " +
             $"cuts {SceneCuts} anchors {Reanchors} lock-failures {LockFailures} overlay-repairs {OverlayRepairs}{(LastOverlayProblem is null ? "" : $" ({LastOverlayProblem})")} | change {StrongChange:P0} | " +
-            $"{Model} {(CadenceLocked ? "locked" : "free")}{cleanUp}{upscale}{(CropStatus is string crop ? " | " + crop : "")}");
+            $"{Model} {(CadenceLocked ? "locked" : "free")}{(Hdr ? $" | HDR, SDR white {SdrWhiteNits:F0} nits" : "")}{(TargetNote is string note ? " | " + note : "")}" +
+            $"{cleanUp}{upscale}{(CropStatus is string crop ? " | " + crop : "")}");
     }
 }

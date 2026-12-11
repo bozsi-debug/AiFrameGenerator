@@ -28,9 +28,13 @@ public partial class MainWindow : Window
         public string Label => Info is null ? "No graphics card found" : Automatic ? $"Automatic ({Info.Name.Replace("NVIDIA ", "")})" : Info.Name;
     }
 
-    private sealed record CadenceChoice(int? Fps)
+    /// <summary>An output cadence: the display's own rate, the source times the multiplier, or a fixed rate.</summary>
+    private sealed record CadenceChoice(int? Fps, bool Display = false, int DisplayHz = 0)
     {
-        public string Label => Fps is int value ? $"{value} FPS" : "Automatic multiplier";
+        public string Label => Display ? DisplayHz > 0 ? $"Match display ({DisplayHz} Hz)" : "Match display"
+            : Fps is int value ? $"{value} FPS" : "Source × multiplier";
+
+        public string Key => Display ? "display" : Fps is null ? "multiplier" : "fixed";
     }
 
     private sealed record ModelItem(RifeModel Model, bool Available, string Tip)
@@ -74,10 +78,9 @@ public partial class MainWindow : Window
         SelectTag(ProfileList, _startup.Profile ?? _settings.Profile);
         SelectTag(FactorList, (_startup.Factor is >= 2 and <= 4 ? _startup.Factor : _settings.Factor).ToString(CultureInfo.InvariantCulture));
         SelectTag(AspectList, _startup.Aspect ?? _settings.Aspect);
-        var choices = new[] { new CadenceChoice(null) }.Concat(PacingPolicy.ManualTargetFpsOptions.Select(fps => new CadenceChoice(fps))).ToArray();
         TargetList.DisplayMemberPath = nameof(CadenceChoice.Label);
-        TargetList.ItemsSource = choices;
-        TargetList.SelectedItem = choices.FirstOrDefault(choice => choice.Fps == (_startup.TargetFps ?? _settings.TargetFps)) ?? choices[0];
+        FillCadences(0, _startup.FollowDisplay ? "display" : _startup.TargetFps is not null ? "fixed" : _settings.Cadence ?? "display",
+            _startup.TargetFps ?? _settings.TargetFps);
         FrameGenerationSwitch.IsChecked = _settings.FrameGeneration && !_startup.UpscaleOnly;
         UpscaleSwitch.IsChecked = _settings.Upscaling || _startup.Upscale || _startup.UpscaleOnly;
         SceneSwitch.IsChecked = _settings.SceneChanges;
@@ -141,10 +144,37 @@ public partial class MainWindow : Window
     private void WindowList_DropDownOpened(object? sender, EventArgs e) => RefreshWindows();
     private void Toggle_Click(object sender, RoutedEventArgs e) => Toggle();
 
+    /// <summary>
+    /// Lists the cadences for a display of <paramref name="displayHz"/> (0 when unknown) and selects the one given. The
+    /// fixed rates include the display's own one, so that 165 or 240 Hz can be chosen as well.
+    /// </summary>
+    private void FillCadences(int displayHz, string key, int? fps)
+    {
+        var fixedRates = PacingPolicy.ManualTargetFpsOptions
+            .Concat(displayHz >= PacingPolicy.MinManualTargetFps && displayHz <= PacingPolicy.MaxManualTargetFps ? new[] { displayHz } : Array.Empty<int>())
+            .Concat(key == "fixed" && fps is int kept && !PacingPolicy.ManualTargetFpsOptions.Contains(kept) ? new[] { kept } : Array.Empty<int>())
+            .Distinct().Order();
+        var choices = new[] { new CadenceChoice(null, Display: true, DisplayHz: displayHz), new CadenceChoice(null) }
+            .Concat(fixedRates.Select(rate => new CadenceChoice(rate))).ToArray();
+        bool ready = _ready;
+        _ready = false;                 // only the list changes, not the choice
+        TargetList.ItemsSource = choices;
+        TargetList.SelectedItem = choices.FirstOrDefault(choice => choice.Key == key && (key != "fixed" || choice.Fps == fps)) ?? choices[0];
+        _ready = ready;
+        FactorList.IsEnabled = SelectedCadence?.Key == "multiplier";
+    }
+
+    /// <summary>Puts the refresh rate of the source window's display into the list once it is known (or changes).</summary>
+    private void ShowDisplayRate(int displayHz)
+    {
+        if (SelectedCadence is not { } current || TargetList.ItemsSource is not CadenceChoice[] choices || choices[0].DisplayHz == displayHz) return;
+        FillCadences(displayHz, current.Key, current.Fps);
+    }
+
     private void Option_Changed(object sender, RoutedEventArgs e)
     {
         if (!_ready) return;
-        FactorList.IsEnabled = SelectedTarget is null;
+        FactorList.IsEnabled = SelectedCadence?.Key == "multiplier";
         ShowModelNote();
         SaveSettings();
     }
@@ -211,6 +241,7 @@ public partial class MainWindow : Window
             _displayWindow = window;
             _nextDisplayCheck = now.AddSeconds(3);
             _display = Displays.Of(window);
+            ShowDisplayRate(_display?.RefreshHz ?? 0);
         }
         var report = CreateReport();
         if (report.Selected is not { } gpu) { SystemText.Text = "No graphics card found."; return; }
@@ -225,7 +256,8 @@ public partial class MainWindow : Window
                 n.CoreClockMHz is uint core ? $"{core} MHz core" : null, n.MemoryClockMHz is uint memory ? $"{memory} MHz memory" : null,
                 n.PowerWatts is double watts ? $"{watts:F0} W" : null,
             }.Where(part => part is not null)));
-        lines.Add(report.Display is { } display ? $"Source display {display.Width} × {display.Height}, {display.RefreshHz} Hz"
+        lines.Add(report.Display is { } display ? $"Source display {display.Width} × {display.Height}, {display.RefreshHz} Hz" +
+                (display.Hdr ? $", HDR (SDR content {display.SdrWhiteNits} nits)" : "")
             : "Source display unknown until a window is selected");
         SystemText.Text = string.Join("\n", lines);
     }
@@ -308,6 +340,7 @@ public partial class MainWindow : Window
         _settings.Profile = SelectedTag(ProfileList);
         _settings.Factor = SelectedFactor;
         _settings.TargetFps = SelectedTarget;
+        _settings.Cadence = SelectedCadence?.Key ?? "display";
         _settings.Aspect = SelectedTag(AspectList);
         _settings.FrameGeneration = FrameGenerationSwitch.IsChecked == true;
         _settings.Upscaling = UpscaleSwitch.IsChecked == true;
@@ -324,7 +357,11 @@ public partial class MainWindow : Window
             ?? selector.Items[0];
     }
 
-    private int? SelectedTarget => (TargetList.SelectedItem as CadenceChoice)?.Fps;
+    private CadenceChoice? SelectedCadence => TargetList.SelectedItem as CadenceChoice;
+
+    /// <summary>The fixed output rate chosen, or null for the display's rate or the multiplier.</summary>
+    private int? SelectedTarget => SelectedCadence?.Fps;
+    private bool FollowDisplay => SelectedCadence?.Display == true;
     private int SelectedFactor => int.Parse(SelectedTag(FactorList), CultureInfo.InvariantCulture);
     private bool FrameGeneration => FrameGenerationSwitch.IsChecked == true;
     private bool OtherEffects => UpscaleSwitch.IsChecked == true || BlackBarsSwitch.IsChecked == true ||
@@ -366,6 +403,7 @@ public partial class MainWindow : Window
         }
         SetControls(active: true, busy: true);
         StateText.Text = "Starting capture";
+        _lateHistory.Clear();
         string? pacingLog = _startup.PacingLogPath is string path
             ? Path.Combine(Path.GetDirectoryName(Path.GetFullPath(path))!,
                 $"{Path.GetFileNameWithoutExtension(path)}-{++_sessionNumber}.csv")
@@ -375,6 +413,7 @@ public partial class MainWindow : Window
             TargetWindow = window,
             Factor = SelectedFactor,
             ManualTargetFps = SelectedTarget,
+            FollowDisplay = FollowDisplay,
             Passthrough = !FrameGeneration,
             Upscale = UpscaleSwitch.IsChecked == true,
             AspectCrop = SelectedAspect,
@@ -390,7 +429,7 @@ public partial class MainWindow : Window
             AutomaticProfile = SelectedTag(ProfileList) == "auto",
             MaxInferencePixels = SelectedTag(ProfileList) switch
             {
-                "auto" => (SelectedTarget is > 60 || SelectedTarget is null && SelectedFactor > 2)
+                "auto" => (SelectedTarget is > 60 || FollowDisplay || SelectedTarget is null && SelectedFactor > 2)
                     ? 640 * 384 : 832 * 448,
                 "balanced" => 832 * 448,
                 "quality" => 1280 * 704,
@@ -406,7 +445,7 @@ public partial class MainWindow : Window
             _activeWindow = window;
             session.Stopped += reason => Dispatcher.BeginInvoke(() => SessionStopped(session, reason));
             if (!session.IsRunning) _ = Dispatcher.BeginInvoke(() => SessionStopped(session, session.StopReason ?? "Capture ended."));
-            Log($"start: {options.ModelId}, {(options.TensorRtDirectory is null ? options.BackendId : "tensorrt")}, x{options.Factor}, requested {options.ManualTargetFps?.ToString() ?? "auto"}, passthrough {options.Passthrough}, upscale {options.Upscale}");
+            Log($"start: {options.ModelId}, {(options.TensorRtDirectory is null ? options.BackendId : "tensorrt")}, x{options.Factor}, requested {(options.FollowDisplay ? "display" : options.ManualTargetFps?.ToString() ?? "multiplier")}, passthrough {options.Passthrough}, upscale {options.Upscale}");
             Log("system: " + CreateReport().ToJson());
         }
         catch (Exception error)
@@ -493,7 +532,8 @@ public partial class MainWindow : Window
             double actual = stats.ActualFps;
             string resolution = stats.Width > 0 ? $"{stats.Width} × {stats.Height}" : "—";
             string timing = actual > 0 ? $"{1000 / actual:F1} ms frame interval" : "—";
-            string requested = stats.RequestedTargetFps is int fps ? $" (requested {fps})" : "";
+            string requested = stats.RequestedTargetFps is int fps ? $" (requested {fps})"
+                : stats.FollowsDisplay && stats.TargetNote is null ? " (display rate)" : "";
             string limited = stats.TargetFpsLimited ? " · limited by display" : "";
             string displayRate = stats.RefreshHz > 0 ? $"{stats.RefreshHz:F1} Hz display" : "Display refresh unavailable";
             string loadLimited = !session.Options.Passthrough && stats.State == EngineState.Interpolating &&
@@ -509,6 +549,8 @@ public partial class MainWindow : Window
                 + $"{stats.SceneCuts} cuts  ·  {stats.Duplicates} duplicates  ·  {stats.LatePresents + stats.StaleDropped + stats.Misses} missed / dropped";
             EffectsText.Text = string.Join("\n", new[] {
                 stats.Preparation,
+                stats.TargetNote,
+                BelowTargetReason(stats, now),
                 stats.TensorRtProblem is string trouble ? $"TensorRT is not used: {trouble}" : null,
                 stats.CropStatus,
                 session.Options.Upscale ? stats.Upscaling

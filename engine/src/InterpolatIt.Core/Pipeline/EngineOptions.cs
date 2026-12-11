@@ -11,6 +11,10 @@ public sealed class EngineOptions
     /// <summary>Fixed output rate in frames per second, capped by the measured display rate. Null uses Factor.</summary>
     public int? ManualTargetFps { get; init; }
 
+    /// <summary>Output at the display's own refresh rate, whatever the source's rate (ManualTargetFps and Factor are
+    /// then not used). When the graphics card cannot keep up, the rate is lowered to a whole fraction of it.</summary>
+    public bool FollowDisplay { get; init; }
+
     public InterpolatIt.Core.Presentation.AspectCropMode AspectCrop { get; init; }
     public bool RemoveBlackBars { get; init; }
     public bool DetectSceneChanges { get; init; } = true;
@@ -77,6 +81,10 @@ public sealed class EngineOptions
     /// <summary>Write the pipeline's decisions (frames accepted or dropped, cadence lock, model switches) to
     /// standard error, one line each. Diagnostics only.</summary>
     public bool TraceEvents { get; init; }
+
+    /// <summary>Diagnostics: capture 16-bit frames (as for a display in HDR) whatever the display, to check the
+    /// conversion back to 8 bits on an SDR display, where the result must equal an 8-bit capture.</summary>
+    public bool ForceHdrCapture { get; init; }
 
     /// <summary>Diagnostics: write a few in-between frames together with the two real frames they were made
     /// from (PNG) into this folder, once the session has been interpolating for a few seconds.</summary>

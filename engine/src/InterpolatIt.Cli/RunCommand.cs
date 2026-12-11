@@ -1,3 +1,4 @@
+using InterpolatIt.Core.Capture;
 using InterpolatIt.Core.Native;
 using InterpolatIt.Core.Pipeline;
 
@@ -22,6 +23,9 @@ internal static class RunCommand
         {
             TargetWindow = window.Handle,
             Factor = a.GetInt("factor", 2),
+            FollowDisplay = string.Equals(a.Get("target-fps"), "display", StringComparison.OrdinalIgnoreCase),
+            ManualTargetFps = int.TryParse(a.Get("target-fps"), out int targetFps) ? targetFps : null,
+            MaxInferencePixels = a.GetInt("max-pixels", 1280 * 704),
             Passthrough = a.Has("passthrough"),
             ModelId = a.Get("model") ?? "rife-v4.25",
             BackendId = a.Get("backend"),
@@ -35,11 +39,14 @@ internal static class RunCommand
             RaiseGpuPriority = !a.Has("no-gpu-priority"),
             TraceEvents = a.Has("trace"),
             DumpFramesDirectory = a.Get("dump-frames"),
+            ForceHdrCapture = a.Has("force-16bit"),
         };
 
         using var done = new ManualResetEventSlim();
         Console.CancelKeyPress += (_, e) => { e.Cancel = true; done.Set(); };
         Console.WriteLine($"target: {window}");
+        var color = DisplayColor.Of(window.Handle);
+        Console.WriteLine(color.Hdr ? $"color : HDR, SDR content {color.SdrWhiteNits:F0} nits (16-bit capture, scaled by {color.CaptureScale:F3})" : "color : SDR (8-bit capture)");
 
         InterpolationSession session;
         try

@@ -87,7 +87,7 @@ public partial class MainWindow
             var report = CreateReport();
             var selected = report.Selected!;
             var result = new BenchmarkReport(report.App, report.Windows, selected.Name, report.Nvidia?.Driver ?? selected.DriverVersion ?? "unknown",
-                (int)selected.VramMiB, display is null ? "display unknown" : $"{display.Width} × {display.Height}, {display.RefreshHz} Hz",
+                (int)selected.VramMiB, display is null ? "display unknown" : $"{display.Width} × {display.Height}, {display.RefreshHz} Hz{(display.Hdr ? ", HDR" : "")}",
                 client.Width, client.Height, DateTime.UtcNow, stages);
             Log("benchmark: " + result.ToText().Replace(Environment.NewLine, " | "));
             return result;

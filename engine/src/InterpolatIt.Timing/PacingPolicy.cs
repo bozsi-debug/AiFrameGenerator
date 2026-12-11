@@ -8,6 +8,9 @@ public static class PacingPolicy
     public static IReadOnlyList<int> ManualTargetFpsOptions { get; } =
         Array.AsReadOnly(new[] { 48, 50, 60, 72, 96, 100, 120, 144, 192, 200 });
 
+    /// <summary>Range of a manual target: the fixed choices above, and the refresh rate of any display.</summary>
+    public const int MinManualTargetFps = 24, MaxManualTargetFps = 1000;
+
     /// <summary>More than this many slot slips per second between source x factor and the output rate means the
     /// two are not the same rate, and timesteps must be computed per slot.</summary>
     public const double MaxSteppedSlipsPerSecond = 0.25;
@@ -64,6 +67,14 @@ public static class PacingPolicy
     public static double OutputRate(PacingMode mode, double refreshPeriod) => mode.ManualTargetFps is int target
         ? Math.Min(target, 1.0 / refreshPeriod)
         : 1.0 / (mode.RefreshesPerFrame * refreshPeriod);
+
+    /// <summary>
+    /// Whether <paramref name="seconds"/> of output at <paramref name="targetFps"/> show that the card does not keep up:
+    /// one frame in twenty missed or late, or inference alone taking 85% of the time.
+    /// </summary>
+    public static bool DisplayRateStrained(long missed, double seconds, double targetFps, double sourceFps, double inferenceMs)
+        => missed >= Math.Max(5, 0.05 * seconds * targetFps)
+           || inferenceMs / 1000 * Math.Max(0, targetFps - sourceFps) > 0.85;
 
     public static bool IsManualTargetLimited(int targetFps, double refreshPeriod) =>
         targetFps * refreshPeriod > 1.0 + 1e-9;

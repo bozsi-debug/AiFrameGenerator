@@ -118,6 +118,9 @@ public sealed class CadenceEstimator
     public GridClass Classify(double captureTime)
     {
         if (Mode != CadenceMode.Locked || !_hasFirst) return GridClass.Unknown;
+        // The lock was judged stale: the next arrival is let through to start the new search. (Off-grid arrivals
+        // are dropped, so when the source has shifted its phase none would otherwise ever arrive.)
+        if (_forceUnlock) return GridClass.Unknown;
         double steps = Math.Round((captureTime - _lastStamp) / _period);
         if (steps < 1) return GridClass.OffGrid;
         return Math.Abs(captureTime - (_lastStamp + steps * _period)) <= Tolerance ? GridClass.OnGrid : GridClass.OffGrid;
