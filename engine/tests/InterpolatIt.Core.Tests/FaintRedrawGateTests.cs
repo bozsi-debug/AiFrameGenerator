@@ -118,4 +118,20 @@ public class FaintRedrawGateTests
         gate.Reset();
         Assert.False(gate.IsMinor(ProgressBar));
     }
+
+    [Fact]
+    public void A_frame_as_large_as_the_film_frames_looks_like_film_even_when_it_is_small()
+    {
+        // Measured on a Short whose moving part covers 11% of the window: its frames, a refresh late now and then.
+        var small = new FrameStats(true, 0.48f, 110, 60, Tiles, 0.99f);
+        var gate = new FaintRedrawGate();
+        Assert.False(gate.LooksLikeFilm(small));                // nothing known yet
+        for (int i = 0; i < 8; i++) gate.Accepted(small, i / 30.0);
+        Assert.True(gate.LooksLikeFilm(small));
+        Assert.False(gate.LooksLikeFilm(ProgressBar));
+        Assert.False(gate.LooksLikeFilm(Glow));
+        var subtitle = new FrameStats(true, 0.9f, 50, 40, Tiles, 0.99f);   // a subtitle line over a film of 65%
+        for (int i = 0; i < 8; i++) gate.Accepted(Film, 1 + i / 24.0);
+        Assert.False(gate.LooksLikeFilm(subtitle));
+    }
 }

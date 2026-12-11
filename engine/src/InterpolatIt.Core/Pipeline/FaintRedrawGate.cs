@@ -45,6 +45,16 @@ public sealed class FaintRedrawGate
         (stats.HasPrevious && _typicalChange > 0 && stats.ChangedFraction < MaxChangedFraction &&
          stats.ChangedFraction < SmallShare * _typicalChange);
 
+    /// <summary>A frame that changes about as much of the picture as the film's own frames do (at least this share).</summary>
+    public const float FilmShare = 0.6f;
+
+    /// <summary>
+    /// A frame that clearly changes about as much as the film's frames: a film frame, even when it changes little of
+    /// the window (a Short with a small moving part: 11%) and arrives a refresh off the grid.
+    /// </summary>
+    public bool LooksLikeFilm(in FrameStats stats) =>
+        stats.HasPrevious && stats.StrongTiles > 0 && _typicalChange > 0 && stats.ChangedFraction >= FilmShare * _typicalChange;
+
     /// <summary>Before the cadence is locked: should this frame be dropped as a redraw on the page?</summary>
     public bool ShouldDrop(in FrameStats stats, double time) =>
         IsMinor(stats) && _clearInRow >= MotionFrames && time - _lastClear <= MotionHold;

@@ -23,6 +23,10 @@ public sealed class CadenceEstimator
     // display moves its 3:2 pattern over by one refresh, every other frame is off the grid for a few dozen frames
     // while the grid catches up - that is still the same cadence. A source that changed its rate has none.
     private const int HealthMinimum = 7;
+    // Too-early frames among the last 16 after which the grid is given up. A grid that fits has none, but a browser
+    // now and then presents a frame a refresh late and the next one early (measured on YouTube Shorts: two such
+    // pairs within half a second, which cost the lock at a limit of two).
+    private const int EarlyFramesToUnlock = 3;
     private const int OffGridWindow = 16;       // arrivals considered when judging dropped off-grid frames
     private const double Alpha = 0.05;          // PLL phase gain
     private const double Beta = 0.005;          // PLL period gain
@@ -68,6 +72,9 @@ public sealed class CadenceEstimator
     public double RefreshPeriod { get; set; }
 
     public CadenceMode Mode { get; private set; } = CadenceMode.Free;
+
+    /// <summary>Why the last lock was given up (diagnostics).</summary>
+    public string? LastUnlockReason { get; private set; }
 
     /// <summary>Locked source period in seconds; NaN while free.</summary>
     public double Period => Mode == CadenceMode.Locked ? _period : double.NaN;
@@ -163,7 +170,7 @@ public sealed class CadenceEstimator
         {
             // Pause, seek or stall. Remember the period so that playback resuming at the same rate re-locks fast.
             if (Mode == CadenceMode.Locked) _priorPeriod = _period;
-            return Unlock(captureTime, keepInterval: null);
+            return Unlock(captureTime, "pause", keepInterval: null);
         }
 
         if (Mode == CadenceMode.Locked)
@@ -171,7 +178,7 @@ public sealed class CadenceEstimator
             if (_forceUnlock)
             {
                 _priorPeriod = double.NaN;
-                return Unlock(captureTime, keepInterval: interval);
+                return Unlock(captureTime, "off-grid arrivals became the rule", keepInterval: interval);
             }
             PushGrid(offGrid: false);
 
@@ -227,12 +234,12 @@ public sealed class CadenceEstimator
                     _ticksSinceSlip = 0;
                     PhaseSlips++;
                 }
-                else if (_misses >= UnlockAfterMisses || System.Numerics.BitOperations.PopCount(_earlyBits & HealthMask) >= 2)
+                else if (_misses >= UnlockAfterMisses || System.Numerics.BitOperations.PopCount(_earlyBits & HealthMask) >= EarlyFramesToUnlock)
                 {
                     // Too many misses in a row, or a second too-early frame that is not a slip: this grid is not
                     // the source's (a lucky lock on irregular frame times, or the rate went up).
                     _priorPeriod = double.NaN;
-                    return Unlock(captureTime, keepInterval: interval);
+                    return Unlock(captureTime, "too many misses or early frames", keepInterval: interval);
                 }
             }
 
@@ -243,7 +250,7 @@ public sealed class CadenceEstimator
             if (_healthCount == HealthWindow && System.Numerics.BitOperations.PopCount(_health & HealthMask) < HealthMinimum)
             {
                 _priorPeriod = double.NaN;
-                return Unlock(captureTime, keepInterval: interval);
+                return Unlock(captureTime, "too few plain hits", keepInterval: interval);
             }
 
             // A period that fits does not wander. One that was wrong from the start is pulled along by the tracking
@@ -251,7 +258,7 @@ public sealed class CadenceEstimator
             if (Math.Abs(_period - _lockedPeriod) > 0.03 * _lockedPeriod)
             {
                 _priorPeriod = double.NaN;
-                return Unlock(captureTime, keepInterval: interval);
+                return Unlock(captureTime, "period wandered", keepInterval: interval);
             }
 
             _tick += steps;
@@ -287,8 +294,9 @@ public sealed class CadenceEstimator
         return new SourceStamp(captureTime, _tick, CadenceMode.Free, double.NaN, false);
     }
 
-    private SourceStamp Unlock(double captureTime, double? keepInterval)
+    private SourceStamp Unlock(double captureTime, string reason, double? keepInterval)
     {
+        if (Mode == CadenceMode.Locked) LastUnlockReason = reason;
         // A lock that fell apart on its own (not a pause) was probably a lucky run in an irregular source, such
         // as a game hovering around 60 fps: ask for much more evidence before believing the next one, so that
         // such a source stays free instead of flapping (every lock and unlock re-anchors the schedule).

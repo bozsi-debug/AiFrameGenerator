@@ -390,8 +390,10 @@ public sealed partial class InterpolationSession
 
                         // ---- cadence gate -----------------------------------------------------------------
                         GridClass grid = estimator.Classify(time);
-                        if (grid == GridClass.OffGrid && fs.ChangedFraction < MinorChange)
+                        if (grid == GridClass.OffGrid && fs.ChangedFraction < MinorChange && !faint.LooksLikeFilm(fs))
                         {
+                            // (A frame that changes as much as the film's own frames is one of them, a refresh late:
+                            // a Short whose moving part covers 11% of the window lost its lock at every such frame.)
                             // A caret blink or a hover highlight between two content frames. The next content
                             // frame is a complete picture and contains it, so nothing is lost by skipping it.
                             // A faint or small redraw (an ambient glow, a progress bar) says nothing about the film's rate: it does not
@@ -434,7 +436,8 @@ public sealed partial class InterpolationSession
                         if (Options.TraceEvents)
                         {
                             Trace($"frame {id}: +{(time - lastAcceptedTime) * 1000:F2} ms ({(time - lastAcceptedTime) / ctx.Clock.Period:F2} refreshes), " +
-                                  $"age {(Qpc.Now - time) * 1000:F1} ms, {stamp.Mode}{(stamp.Discontinuity ? " discontinuity" : "")}, " +
+                                  $"age {(Qpc.Now - time) * 1000:F1} ms, {stamp.Mode}{(stamp.Discontinuity ? " discontinuity" : "")}" +
+                                  $"{(stamp.Discontinuity && stamp.Mode == CadenceMode.Free && estimator.LastUnlockReason is string why ? $" ({why})" : "")}, " +
                                   $"changed {fs.ChangedFraction:P1} strongly {fs.StrongFraction:P1}, accepted {accepted}");
                             lastAcceptedTime = time;
                         }

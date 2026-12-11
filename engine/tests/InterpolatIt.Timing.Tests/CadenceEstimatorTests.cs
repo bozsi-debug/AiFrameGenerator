@@ -339,4 +339,31 @@ public class CadenceEstimatorTests
         Assert.Equal(CadenceMode.Locked, estimator.Mode);
         Assert.True(acceptedAfterShift > 150, $"only {acceptedAfterShift} of 200 frames accepted after the shift");
     }
+
+    [Fact]
+    public void A_browser_that_presents_a_frame_late_and_the_next_early_twice_keeps_the_lock()
+    {
+        // Measured on YouTube Shorts at 200 Hz: now and then a frame comes a refresh late and the next one a refresh
+        // early. Two such pairs within half a second cost the lock when two early frames were enough to give it up.
+        const double hz = 200, fps = 30;
+        var captures = Sim.Captures(fps, hz, 300).ToArray();
+        foreach (int n in new[] { 150, 156 })
+        {
+            captures[n] += 1 / hz;
+            captures[n + 1] -= 2 / hz;
+        }
+        var estimator = new CadenceEstimator(1 / hz);
+        int unlocks = 0;
+        CadenceMode last = CadenceMode.Free;
+        foreach (double c in captures)
+        {
+            // Every one of them is a film frame: the pipeline lets a frame through that changes as much as the
+            // film's frames do, also off the grid.
+            var mode = estimator.Accept(c).Mode;
+            if (last == CadenceMode.Locked && mode == CadenceMode.Free) unlocks++;
+            last = mode;
+        }
+        Assert.Equal(0, unlocks);
+        Assert.Equal(CadenceMode.Locked, estimator.Mode);
+    }
 }
