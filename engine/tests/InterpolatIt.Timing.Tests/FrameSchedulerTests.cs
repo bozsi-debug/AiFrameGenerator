@@ -163,6 +163,23 @@ public class FrameSchedulerTests
         AssertStrictlyIncreasing(continuous.Plan);
     }
 
+    [Theory]
+    [InlineData(30, 120, 4)]        // stepped
+    [InlineData(25, 120, 2)]        // continuous
+    [InlineData(30, 200, 2)]
+    public void A_scene_cut_switches_to_the_new_shot_halfway_between_the_two_frames(double fps, double hz, int factor)
+    {
+        var run = Sim.Schedule(Sim.Captures(fps, hz, 200), hz, factor, cutBefore: n => n == 100);
+        // The last frame of the old shot (99) and the first of the new one (100) share the interval between them:
+        // each is shown for about half of it (plus its own slot), and nothing is made of the two.
+        Assert.DoesNotContain(run.Plan, f => f.Kind == PlannedKind.Interpolated && f.FrameB == 100);
+        double half = hz / fps / 2;                         // refreshes
+        long oldShown = run.Plan.First(f => f.Kind == PlannedKind.Real && f.FrameA == 99).Refresh;
+        long newShown = run.Plan.First(f => f.Kind == PlannedKind.Real && f.FrameA == 100).Refresh;
+        Assert.InRange(newShown - oldShown, half - 1, half + 1);   // was a whole interval: the old shot stood still
+        AssertStrictlyIncreasing(run.Plan);
+    }
+
     [Fact]
     public void A_dropped_source_frame_holds_then_interpolates_the_last_interval_only()
     {

@@ -83,4 +83,39 @@ public class FaintRedrawGateTests
         gate.Reset();
         Assert.False(gate.ShouldDrop(Glow, t + 0.01));
     }
+
+    // Measured on YouTube Shorts in Comet: the Short's frames change about 25 % of the window's tiles; the progress
+    // bar under it redraws 0.1 % of them clearly, about four times a second.
+    private static readonly FrameStats Short = new(true, 0.7f, 250, 150, Tiles, 0.99f);
+    private static readonly FrameStats ProgressBar = new(true, 0.4f, 1, 1, Tiles, 1f);
+    private static readonly FrameStats QuietShot = new(true, 0.2f, 60, 20, Tiles, 1f);   // a film frame with little motion
+
+    [Fact]
+    public void A_small_clear_redraw_is_minor_once_the_film_frames_are_known()
+    {
+        var gate = new FaintRedrawGate();
+        Assert.False(gate.IsMinor(ProgressBar));                // nothing known about the film yet
+        for (int i = 0; i < 8; i++) gate.Accepted(Short, i / 30.0);
+        Assert.True(gate.IsMinor(ProgressBar));
+        Assert.True(gate.ShouldDrop(ProgressBar, 8 / 30.0));
+        Assert.False(gate.IsMinor(QuietShot));                  // a quarter of what the film changes is still film
+        Assert.False(gate.IsMinor(Short));
+    }
+
+    [Fact]
+    public void A_small_redraw_is_kept_when_nothing_else_moves()
+    {
+        var gate = new FaintRedrawGate();
+        for (int i = 0; i < 8; i++) gate.Accepted(Short, i / 30.0);
+        Assert.False(gate.ShouldDrop(ProgressBar, 8 / 30.0 + FaintRedrawGate.MotionHold + 0.05));
+    }
+
+    [Fact]
+    public void Reset_forgets_the_size_of_the_film_frames()
+    {
+        var gate = new FaintRedrawGate();
+        for (int i = 0; i < 8; i++) gate.Accepted(Short, i / 30.0);
+        gate.Reset();
+        Assert.False(gate.IsMinor(ProgressBar));
+    }
 }

@@ -41,7 +41,7 @@ internal sealed class Presenter
     private readonly SessionContext _ctx;
     private readonly (uint PresentId, long Planned, bool OverlayVisible)[] _presentRing = new (uint, long, bool)[64];
     private int _presentRingNext;
-    private uint _lastStatPresentCount;
+    private uint _lastStatPresentCount, _lastStatPresentRefresh;
     private double _lastDisplayedAt = double.NegativeInfinity;
     private readonly sbyte[] _lagWindow = new sbyte[40];
     private int _lagWindowNext, _lagWindowCount;
@@ -285,17 +285,35 @@ internal sealed class Presenter
 
         if (hasStats && s.PresentCount != _lastStatPresentCount && s.SyncQPCTime != 0)
         {
+            // The statistics describe the newest present that reached the screen. They are read once per refresh,
+            // so now and then two presents have reached it since the last reading: in order, one per refresh. As
+            // many as both counters moved on were shown (two presents and one refresh: one of them was replaced).
+            // Counting only the newest one made the shown rate look about 10% low in a browser at 200 Hz.
+            uint presents = s.PresentCount - _lastStatPresentCount, refreshes = s.PresentRefreshCount - _lastStatPresentRefresh;
+            int newlyShown = _lastStatPresentCount == 0 ? 1 : (int)Math.Min(Math.Min(presents, refreshes), 16);
             _lastStatPresentCount = s.PresentCount;
+            _lastStatPresentRefresh = s.PresentRefreshCount;
+            double newestShownAt = syncTime + ((long)s.PresentRefreshCount - s.SyncRefreshCount) * period;
+            for (int back = newlyShown - 1; back >= 0; back--)
+            {
+                uint id = s.PresentCount - (uint)back;
+                double at = newestShownAt - back * period;
+                foreach (var entry in _presentRing)
+                {
+                    if (entry.PresentId != id || id == 0) continue;
+                    if (entry.OverlayVisible && at - _lastDisplayedAt > 0.5 * period)
+                    {
+                        ctx.Stats.Displayed.Mark(at);
+                        _lastDisplayedAt = at;
+                    }
+                    break;
+                }
+            }
             foreach (var (id, planned, overlayVisible) in _presentRing)
             {
                 if (id != s.PresentCount || id == 0) continue;
                 // When did that present reach the screen, in our own refresh numbering?
-                double shownAt = syncTime + ((long)s.PresentRefreshCount - s.SyncRefreshCount) * period;
-                if (overlayVisible && shownAt - _lastDisplayedAt > 0.5 * period)
-                {
-                    ctx.Stats.Displayed.Mark(shownAt);
-                    _lastDisplayedAt = shownAt;
-                }
+                double shownAt = newestShownAt;
                 long shown;
                 lock (ctx.Timing) shown = ctx.Clock.CountAt(shownAt + 0.25 * period);
                 int delta = (int)(shown - planned);

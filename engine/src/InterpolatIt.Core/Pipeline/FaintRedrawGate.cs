@@ -9,6 +9,11 @@ namespace InterpolatIt.Core.Pipeline;
 /// 33 to 40 FPS of uneven frames, and the cadence never locks (measured on a YouTube film in Comet: 24 film
 /// frames and 15 glow redraws per second).
 ///
+/// A page also redraws small things clearly: the progress bar under a YouTube Short moves every quarter of a second
+/// (0.1% of the window), a button lights up. Such a frame is not faint, but it changes far less of the picture than
+/// the film's frames do (a Short: 25%). Taken for film frames, these broke every attempt to lock the cadence of
+/// Shorts, and the motion followed the uneven arrival times instead of the film's own rhythm.
+///
 /// While the cadence is locked the off-grid gate drops these anyway. Before it locks they are dropped here, but
 /// only while the window's own frames clearly change (motion that is playing): in a still scene the film frames
 /// are faint themselves and must be kept, so the gate stands aside as soon as clear changes stop.
@@ -24,16 +29,25 @@ public sealed class FaintRedrawGate
     /// <summary>Clear changes in a row before faint frames are dropped.</summary>
     public const int MotionFrames = 4;
 
+    /// <summary>A frame that changes less than this share of what the film's frames change is a redraw on the page.</summary>
+    public const float SmallShare = 0.1f;
+
     private int _clearInRow;
     private double _lastClear = double.NegativeInfinity;
+    private float _typicalChange;           // share of the picture the film's clear frames change (running average)
 
     /// <summary>A frame that changes a small part of the picture by no more than re-compression noise.</summary>
     public static bool IsFaint(in FrameStats stats) =>
         stats.HasPrevious && stats.StrongTiles == 0 && stats.ChangedFraction < MaxChangedFraction;
 
-    /// <summary>Before the cadence is locked: should this frame be dropped as a faint redraw?</summary>
+    /// <summary>A faint frame, or one that changes only a small fraction of what the film's own frames change.</summary>
+    public bool IsMinor(in FrameStats stats) => IsFaint(stats) ||
+        (stats.HasPrevious && _typicalChange > 0 && stats.ChangedFraction < MaxChangedFraction &&
+         stats.ChangedFraction < SmallShare * _typicalChange);
+
+    /// <summary>Before the cadence is locked: should this frame be dropped as a redraw on the page?</summary>
     public bool ShouldDrop(in FrameStats stats, double time) =>
-        IsFaint(stats) && _clearInRow >= MotionFrames && time - _lastClear <= MotionHold;
+        IsMinor(stats) && _clearInRow >= MotionFrames && time - _lastClear <= MotionHold;
 
     /// <summary>Notes a frame that was accepted as a film frame.</summary>
     public void Accepted(in FrameStats stats, double time)
@@ -43,6 +57,7 @@ public sealed class FaintRedrawGate
         {
             _clearInRow = Math.Min(_clearInRow + 1, MotionFrames);
             _lastClear = time;
+            _typicalChange = _typicalChange == 0 ? stats.ChangedFraction : 0.8f * _typicalChange + 0.2f * stats.ChangedFraction;
         }
         else _clearInRow = 0;                                   // a broad but soft change: a fade, keep everything
     }
@@ -51,5 +66,6 @@ public sealed class FaintRedrawGate
     {
         _clearInRow = 0;
         _lastClear = double.NegativeInfinity;
+        _typicalChange = 0;
     }
 }

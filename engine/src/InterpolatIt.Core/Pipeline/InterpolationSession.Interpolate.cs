@@ -394,18 +394,21 @@ public sealed partial class InterpolationSession
                         {
                             // A caret blink or a hover highlight between two content frames. The next content
                             // frame is a complete picture and contains it, so nothing is lost by skipping it.
-                            // A faint redraw (an ambient glow) says nothing about the film's rate: it does not
+                            // A faint or small redraw (an ambient glow, a progress bar) says nothing about the film's rate: it does not
                             // count towards giving up the lock - unless nothing else has been accepted for a while
                             // (a dark, slow scene can change as little as a glow, and the lock may be stale).
-                            if (!FaintRedrawGate.IsFaint(fs) || Qpc.Now - lastAcceptedAt > Math.Max(4 * ctx.SourcePeriod, 0.25))
+                            if (!faint.IsMinor(fs) || Qpc.Now - lastAcceptedAt > Math.Max(4 * ctx.SourcePeriod, 0.25))
                                 estimator.NoteDropped();
                             stats.CountOffGrid();
                             stored.Id = -1;
                             continue;
                         }
-                        if (grid == GridClass.Unknown && faint.ShouldDrop(fs, time))
+                        if (faint.ShouldDrop(fs, time))
                         {
-                            // Before the lock: a faint redraw between the frames of playing motion (see the gate).
+                            // A faint or small redraw between the frames of playing motion (see the gate). Also on
+                            // the grid: the browser sends such a redraw a refresh before the film frame now and
+                            // then, and taken for the film frame it pushed the real one off the grid and broke
+                            // the lock (measured on YouTube Shorts: every few seconds).
                             stats.CountMinor();
                             stored.Id = -1;
                             continue;

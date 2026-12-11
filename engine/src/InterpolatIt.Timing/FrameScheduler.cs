@@ -193,10 +193,10 @@ public sealed class FrameScheduler
         {
             long k = j - (indexB - n);                  // position inside the last source interval before B
             long refresh = _slot0 + j * m;
-            if (k == n)
+            if (k == n || (cut && 2 * k >= n))
                 Emit(plan, refresh, PlannedKind.Real, bId, bId, 0f, b.Time);
             else if (k <= 0 || cut)
-                continue;                               // dropped-frame gap or scene cut: A stays on screen
+                continue;                               // dropped-frame gap, or the first half before a cut: A stays
             else
                 Emit(plan, refresh, PlannedKind.Interpolated, aId, bId, (float)k / n, b.Time - (n - k) * b.Period / n);
         }
@@ -212,13 +212,17 @@ public sealed class FrameScheduler
         double gap = b.Time - a.Time;
         double maxWindow = period > 0 ? (locked ? 1.25 : 1.5) * period : gap;
         double window = cut ? 0 : Math.Min(gap, maxWindow);     // only the last `window` before B is interpolated
+        // Nothing is made across a scene cut. The cut itself comes halfway: A holds for the first half, B already
+        // shows for the second. (Held for the whole interval, the old shot stood still for a full source frame -
+        // 33 ms at 30 FPS - in the middle of smooth motion, which stood out at every cut.)
+        double cutAt = cut ? b.Time - 0.5 * Math.Min(gap, maxWindow) : double.PositiveInfinity;
 
         long v = _nextSlot;
         for (; ; v += NextSlotSpacing(spacing))
         {
             double sigma = _clock.TimeOf(v) - Delay;            // content time this slot stands for
             if (sigma > b.Time + 1e-7) break;
-            double t = window > 0 ? (sigma - (b.Time - window)) / window : 0;
+            double t = window > 0 ? (sigma - (b.Time - window)) / window : sigma >= cutAt - 1e-7 ? 1 : 0;
             if (t <= Epsilon)
                 Emit(plan, v, PlannedKind.Real, aId, aId, 0f, a.Time);
             else if (t >= 1 - Epsilon)
