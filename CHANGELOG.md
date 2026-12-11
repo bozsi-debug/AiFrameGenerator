@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.1
+
+- Films on YouTube no longer stutter when **Ambient mode** is on. YouTube repaints a faint glow around the player about 15 times a second, and these redraws were taken for film frames: a 24 FPS film looked like 33 to 40 FPS of uneven frames, the frame pacing could not lock onto it and the delay kept growing. Such faint redraws are now skipped, also before the pacing has locked, as long as the film itself is moving. On a test pattern with the same glow the source is now detected as 24 FPS and locked, with no late frames (before: 33 to 40 FPS, unlocked).
+- The test pattern tool has a `--glow` option that imitates ambient mode.
+
 ## 1.1.0
 
 - **Benchmark button.** It opens a test window with a built-in 24 FPS test film and runs frame generation on it with fixed settings: first with the engine the app uses for playback (TensorRT on NVIDIA RTX cards when installed), then with DirectML for comparison. It takes about a minute. It shows the AI time per frame, the room left for more frames, the displayed FPS, late and dropped frames, GPU load and VRAM.

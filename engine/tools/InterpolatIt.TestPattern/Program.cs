@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using System.Numerics;
 using System.Runtime.InteropServices;
 using InterpolatIt.Core.Gpu;
@@ -97,6 +97,12 @@ internal static unsafe class Program
             if ((Flags & 1) && p.x > Size.x - 220 && p.x < Size.x - 20 && p.y > 20 && p.y < 80)
                 c = lerp(c, ((uint)p.x / 4 + (uint)p.y / 4) % 2 ? float3(1, 0.8, 0.1) : float3(0.1, 0.1, 0.1), 0.85);
 
+            // optional "glow": a faint frame around the picture that changes on its own clock, as YouTube's
+            // ambient mode does. Two levels apart (2/255): visible to the change detector, not to the eye.
+            uint glow = (Flags >> 8) & 0xFF;
+            if (glow != 0 && (p.x < 60 || p.x > Size.x - 60))
+                c += (glow & 1) * (2.0 / 255.0);
+
             // Gray-coded frame counter
             float2 s = p - float2(16, 16);
             if (s.x >= 0 && s.x < 24 * 20 && s.y >= 0 && s.y < 24)
@@ -137,6 +143,9 @@ internal static unsafe class Program
                                          only a small square in the corner toggles
                     [--jitter P]         (with --every N) each frame comes one refresh late with probability P, the
                                          way frames of a network stream do; the content itself stays on schedule
+                    [--glow [HZ]]        a faint frame along the left and right edge that changes HZ times a
+                                         second (15 unless said otherwise) on a clock of its own, as YouTube's
+                                         ambient mode does
                     [--beep [--beep-level DB]]     a soft beep of 0.15 s every second (880 Hz, -40 dBFS unless said
                                          otherwise) and a white square in the bottom-right corner while it sounds
                     [--pause-at S --pause-for S]   stop producing frames for a while
@@ -155,6 +164,8 @@ internal static unsafe class Program
         int every = (int)D("every", 0);
         double fps = D("fps", 30);
         bool dup = a.ContainsKey("dup"), hud = a.ContainsKey("hud"), blip = a.ContainsKey("blip");
+        double glowRate = a.ContainsKey("glow") ? D("glow", 15) : 0;
+        long glowDrawn = -1;
         double jitter = D("jitter", 0);
         int cutEvery = (int)D("cut-every", 0);
         double seconds = D("seconds", 0), pauseAt = D("pause-at", -1), pauseFor = D("pause-for", 0);
@@ -292,7 +303,10 @@ internal static unsafe class Program
             }
 
             bool isNew = index != drawn;
-            if (!isNew && !dup && !resized && !blipNow) continue;
+            long glowIndex = glowRate > 0 ? (long)Math.Floor(elapsed * glowRate) : -1;
+            bool glowNow = glowRate > 0 && glowIndex != glowDrawn;
+            if (!isNew && !dup && !resized && !blipNow && !glowNow) continue;
+            if (glowNow) glowDrawn = glowIndex;
             if (resized)
             {
                 chain.Resize(clientW, clientH);
@@ -310,7 +324,8 @@ internal static unsafe class Program
                 BoxX = 40 + (boxPhase < boxSpan ? boxPhase : 2 * boxSpan - boxPhase),
                 Frame = (uint)index,
                 Gray = (uint)(index ^ (index >> 1)) & 0xFFFF,
-                Flags = (hud ? 1u : 0u) | (blipOn ? 2u : 0u) | (beep && (now - beepStart) % BeepPeriod < BeepLength ? 4u : 0u),
+                Flags = (hud ? 1u : 0u) | (blipOn ? 2u : 0u) | (beep && (now - beepStart) % BeepPeriod < BeepLength ? 4u : 0u)
+                        | (glowRate > 0 ? (uint)(2 + (glowIndex & 1)) << 8 : 0u),
                 Scene = scene,
             };
             using (gpu.UseContext())

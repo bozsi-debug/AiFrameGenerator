@@ -1,4 +1,4 @@
-using InterpolatIt.Core.Capture;
+﻿using InterpolatIt.Core.Capture;
 using InterpolatIt.Core.Gpu;
 using InterpolatIt.Core.Inference;
 using InterpolatIt.Core.Native;
@@ -75,6 +75,7 @@ public sealed partial class InterpolationSession
         using var synthesizer = new Synthesizer(ctx.Gpu);
         using var upscaler = new UpscalePipeline(ctx);
         var estimator = new CadenceEstimator(ctx.Clock.Period);
+        var faint = new FaintRedrawGate();
         var plan = new List<PlannedFrame>(16);
         var sessions = new Dictionary<string, IFlowEstimator>();      // per model, for the current inference size
         IFlowEstimator? flow = null;
@@ -248,6 +249,7 @@ public sealed partial class InterpolationSession
                             configuredBudget = maxPixels;
                             ResetTimeline();
                             estimator.Reset();
+                            faint.Reset();
                             accepted = 0;
                             repeats.Clear();
                             ctx.ContentWidth = 0;                   // keeps the overlay cloaked meanwhile
@@ -329,16 +331,27 @@ public sealed partial class InterpolationSession
                         }
 
                         // ---- cadence gate -----------------------------------------------------------------
-                        if (estimator.Classify(time) == GridClass.OffGrid && fs.ChangedFraction < MinorChange)
+                        GridClass grid = estimator.Classify(time);
+                        if (grid == GridClass.OffGrid && fs.ChangedFraction < MinorChange)
                         {
                             // A caret blink or a hover highlight between two content frames. The next content
                             // frame is a complete picture and contains it, so nothing is lost by skipping it.
-                            estimator.NoteDropped();
+                            // A faint redraw (an ambient glow) says nothing about the film's rate: it does not
+                            // count towards giving up the lock.
+                            if (!FaintRedrawGate.IsFaint(fs)) estimator.NoteDropped();
                             stats.CountOffGrid();
                             stored.Id = -1;
                             continue;
                         }
+                        if (grid == GridClass.Unknown && faint.ShouldDrop(fs, time))
+                        {
+                            // Before the lock: a faint redraw between the frames of playing motion (see the gate).
+                            stats.CountMinor();
+                            stored.Id = -1;
+                            continue;
+                        }
                         SourceStamp stamp = estimator.Accept(time);
+                        faint.Accepted(fs, time);
                         stats.Accepted.Mark();
                         accepted++;
                         flushed = false;
