@@ -63,6 +63,7 @@ internal static class Program
                                                    shows, with the sound of its application
                      [--trace] [--dump-frames DIR]                         diagnostics
                      [--force-16bit]               16-bit (HDR) capture path on any display
+                     [--tensorrt DIR [--cache DIR]]  TensorRT libraries (data/tensorrt/VERSION) and network cache
                      [--phase 0..1] [--sync 0|1] [--no-calibrate]   presentation timing experiments
             """);
         return 2;

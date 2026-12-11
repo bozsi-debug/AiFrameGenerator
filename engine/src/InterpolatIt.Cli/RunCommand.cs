@@ -40,6 +40,8 @@ internal static class RunCommand
             TraceEvents = a.Has("trace"),
             DumpFramesDirectory = a.Get("dump-frames"),
             ForceHdrCapture = a.Has("force-16bit"),
+            TensorRtDirectory = a.Get("tensorrt"),
+            CacheDirectory = a.Get("cache"),
         };
 
         using var done = new ManualResetEventSlim();
