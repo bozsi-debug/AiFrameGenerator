@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.3
+
+- Windows 10 support in beta. The app now starts on Windows 10 version 2004 or newer (22H2 recommended). It has not been tested on Windows 10 yet, so please report how it goes.
+  - Windows 10 cannot hide the capture border, so a yellow frame may show around the captured window.
+  - Everything else uses the same code as on Windows 11. Features that only Windows 11 has are skipped.
+
 ## 1.0.2
 
 - Subtitles, player controls and the cursor no longer make the video stop and then rush ahead every few seconds. The browser redraws them between two film frames, and such a frame was taken for a film frame, which broke the frame pacing. In a 50 second test at 200 FPS with a subtitle change every 2 seconds, visible pacing errors fell from 112 to 13.

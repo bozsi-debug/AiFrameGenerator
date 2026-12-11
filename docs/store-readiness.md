@@ -45,7 +45,7 @@ The replacement is the existing pacing rule and was left unchanged. Most version
 2. **TensorRT for RTX.** NVIDIA's SDK documentation covers Turing but advises a separate Turing engine, while the ready-made ONNX Runtime provider names RTX 30 and newer. A migration needs its own engine and measurements for RTX 20. Not started.
 3. **Engine cache.** The name covers TensorRT version, GPU and model, but not the display driver. A refused file is deleted and compiled again later. Old files are never cleaned up, and each new TensorRT version would leave its predecessors behind.
 4. **Package folder.** An MSIX package is read-only. Settings, cache, log and TensorRT are written next to the program and must move to the user's local application data.
-5. **Reach.** Windows 11 24H2 is required. Only one graphics card has been tested.
+5. **Reach.** Windows 11 24H2 is tested. Windows 10 22H2 is in beta and untested. Only one graphics card has been tested.
 6. **Identity.** Name, icon and store texts need a check. The window icon is still the one of Interpolate-it.
 7. **Later work.** The optimizer button and the 30 or 60 minute live test are not started.
 

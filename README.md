@@ -31,7 +31,7 @@ The first time a model and picture size are used with TensorRT, the network is c
 
 | | |
 |---|---|
-| Windows | Windows 11 24H2 or newer, 64-bit |
+| Windows | Windows 11 24H2 or newer, 64-bit. Windows 10 22H2 is in beta: it should work, but it has not been tested. |
 | Graphics | A DirectX 12 graphics card. TensorRT needs an NVIDIA RTX card of the 20, 30, 40 or 50 series. |
 | Disk | 400 MB, plus about 600 MB for TensorRT |
 

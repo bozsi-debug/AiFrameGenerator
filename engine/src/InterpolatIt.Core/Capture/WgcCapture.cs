@@ -1,4 +1,4 @@
-using System.Runtime.InteropServices;
+﻿using System.Runtime.InteropServices;
 using InterpolatIt.Core.Gpu;
 using InterpolatIt.Core.Native;
 using Vortice.Direct3D11;
@@ -146,7 +146,8 @@ public sealed class WgcCapture : IDisposable
     {
         try { action(); return true; }
         catch (Exception e) when (e is COMException or InvalidCastException or NotSupportedException
-                                      or UnauthorizedAccessException or AggregateException or MissingMethodException)
+                                      or UnauthorizedAccessException or AggregateException or MissingMethodException
+                                      or TypeLoadException or TypeInitializationException)
         {
             return false;
         }

@@ -1,3 +1,4 @@
+﻿using System.Runtime.InteropServices;
 using Microsoft.ML.OnnxRuntime;
 using Microsoft.Windows.AI.MachineLearning;
 
@@ -56,10 +57,18 @@ public static class EpCatalog
 
     public static IReadOnlyList<CatalogProvider> ListCatalogProviders()
     {
-        var catalog = ExecutionProviderCatalog.GetDefault();
-        if (catalog is null) return [];
-        return [.. catalog.FindAllProviders().Select(p =>
-            new CatalogProvider(p.Name, p.ReadyState.ToString(), p.Certification.ToString(), p.LibraryPath ?? ""))];
+        try
+        {
+            var catalog = ExecutionProviderCatalog.GetDefault();
+            if (catalog is null) return [];
+            return [.. catalog.FindAllProviders().Select(p =>
+                new CatalogProvider(p.Name, p.ReadyState.ToString(), p.Certification.ToString(), p.LibraryPath ?? ""))];
+        }
+        catch (Exception e) when (e is COMException or TypeLoadException or TypeInitializationException
+                                      or NotSupportedException or InvalidCastException)
+        {
+            return [];      // Windows 10 has no execution-provider catalog: CPU and DirectML still ship with Windows ML
+        }
     }
 
     /// <summary>
