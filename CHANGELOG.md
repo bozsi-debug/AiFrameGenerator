@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.2.1
+
+- **Windows 10.** Frame generation did not start on Windows 10: it stopped with "Unable to find an entry point named 'DCompositionWaitForCompositorClock' in DLL 'dcomp.dll'" ([issue #3](https://github.com/bozsi-debug/AiFrameGenerator/issues/3)). The app timed its frames with Windows' compositor clock, which only Windows 11 has. On Windows 10 it now waits for the refresh (vblank) of the display the video is on, and moves to the other display when the window does. Copy diagnostics names the clock in use. Tested on Windows 11 by forcing the Windows 10 path (`--vblank-clock` in the CLI): a 24 FPS test film at 100 FPS showed no missed frames, the same as with the compositor clock. It has not been tested on Windows 10 itself.
+
 ## 1.2.0
 
 - **Match display.** The new default output cadence puts a frame on every refresh of the display the video is on: 120, 144, 165, 200, 240 Hz or any other rate. A film whose rate divides the display's rate (24 FPS on 144 or 240 Hz) gets exact in-between steps. Settings from earlier versions keep a chosen fixed rate; the former automatic multiplier becomes Match display and is still available as **Source × multiplier**. The fixed rates now include the display's own rate as well.

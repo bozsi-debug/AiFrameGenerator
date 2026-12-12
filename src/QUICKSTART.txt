@@ -1,7 +1,7 @@
 AI Video Frame Generation
 
 Requirements
-  Windows 11 24H2 or newer and a DirectX 12 graphics card.
+  Windows 11 24H2 or newer (Windows 10 22H2 in beta) and a DirectX 12 graphics card.
   An NVIDIA RTX card (20, 30, 40 or 50 series) is needed for TensorRT. GTX, AMD, Intel and other cards use DirectML.
 
 Start

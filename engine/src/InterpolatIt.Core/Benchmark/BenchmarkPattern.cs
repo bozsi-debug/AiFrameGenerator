@@ -129,6 +129,7 @@ public static unsafe class BenchmarkPattern
         using var vs = gpu.Device.CreateVertexShader(ShaderLibrary.Compile("Fullscreen.hlsl", "main", "vs_5_0"));
         using var ps = gpu.Device.CreatePixelShader(ShaderLibrary.CompileSource(Shader, "BenchmarkPattern", "main", "ps_5_0"));
         using var constants = gpu.Device.CreateBuffer((uint)sizeof(Params), BindFlags.ConstantBuffer);
+        DisplayClock.Follow(window.Handle);
         ready(window.Handle);
 
         double start = Qpc.Now, lastCheck = start;

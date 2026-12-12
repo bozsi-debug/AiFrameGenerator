@@ -19,6 +19,7 @@ internal static class Program
         try
         {
             var a = new Args(args.Skip(1).ToArray());
+            if (a.Has("vblank-clock")) DisplayClock.UseDisplayVBlank();
             return args[0] switch
             {
                 "list-windows" => ListWindows(),
@@ -63,6 +64,7 @@ internal static class Program
                                                    shows, with the sound of its application
                      [--trace] [--dump-frames DIR]                         diagnostics
                      [--force-16bit]               16-bit (HDR) capture path on any display
+                     [--vblank-clock]              Windows 10 frame tick (DXGI vblank) instead of the compositor clock
                      [--tensorrt DIR [--cache DIR]]  TensorRT libraries (data/tensorrt/VERSION) and network cache
                      [--phase 0..1] [--sync 0|1] [--no-calibrate]   presentation timing experiments
             """);
@@ -211,6 +213,7 @@ internal static class TraceCommand
         double seconds = a.GetDouble("seconds", 10);
         string? csvPath = a.Get("csv");
 
+        DisplayClock.Follow(window.Handle);
         double refresh = DisplayClock.MeasureRefreshPeriod();
         using var gpu = GpuDevice.Create();
         using var capture = new WgcCapture(gpu, window.Handle);

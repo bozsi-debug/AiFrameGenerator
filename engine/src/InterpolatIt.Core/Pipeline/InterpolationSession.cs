@@ -113,6 +113,7 @@ public sealed partial class InterpolationSession : IDisposable
         if (target.Bounds.IsEmpty) throw new InvalidOperationException("The target window has no visible area.");
 
         Kernel32.OptOutOfPowerThrottling();
+        DisplayClock.Follow(hwnd);
         double refreshPeriod = DisplayClock.MeasureRefreshPeriod(out bool measuredRefresh);
         var clock = new VBlankClock(refreshPeriod, measuredRefresh);
         // The presenter keeps verifying the measured lag with DXGI frame statistics.

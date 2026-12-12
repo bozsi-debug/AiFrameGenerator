@@ -241,6 +241,7 @@ internal sealed class Presenter
                 if (tick >= nextOverlayCheck)
                 {
                     nextOverlayCheck = tick + 0.1;
+                    DisplayClock.Follow(ctx.Options.TargetWindow);     // Windows 10: the vblank of the window's display
                     if (ctx.Overlay.Verify() is string problem)
                     {
                         ctx.Stats.CountOverlayRepair(problem);

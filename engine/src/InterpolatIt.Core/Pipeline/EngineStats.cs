@@ -1,5 +1,6 @@
 using InterpolatIt.Core.Native;
 using InterpolatIt.Timing;
+using InterpolatIt.Core.Presentation;
 
 namespace InterpolatIt.Core.Pipeline;
 
@@ -183,7 +184,7 @@ public sealed class EngineStats
             $"{Width}x{Height} | per s: arrived {Arrived.Rate():F0} accepted {Accepted.Rate():F0} generated {Generated.Rate():F0} presented {Presented.Rate():F0} shown {ActualFps:F0} | " +
             $"dropped: dup {Duplicates} off-grid {OffGridDropped} minor {MinorDropped} | late {LatePresents} stale {StaleDropped} miss {Misses} | " +
             $"cuts {SceneCuts} anchors {Reanchors} lock-failures {LockFailures} overlay-repairs {OverlayRepairs}{(LastOverlayProblem is null ? "" : $" ({LastOverlayProblem})")} | change {StrongChange:P0} | " +
-            $"{Model} {(CadenceLocked ? "locked" : "free")}{(Hdr ? $" | HDR, SDR white {SdrWhiteNits:F0} nits" : "")}{(TargetNote is string note ? " | " + note : "")}" +
+            $"{Model} {(CadenceLocked ? "locked" : "free")} | clock {DisplayClock.Source}{(Hdr ? $" | HDR, SDR white {SdrWhiteNits:F0} nits" : "")}{(TargetNote is string note ? " | " + note : "")}" +
             $"{cleanUp}{upscale}{(CropStatus is string crop ? " | " + crop : "")}");
     }
 }
