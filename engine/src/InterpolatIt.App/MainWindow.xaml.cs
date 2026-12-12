@@ -104,6 +104,7 @@ public partial class MainWindow : Window
     protected override void OnSourceInitialized(EventArgs e)
     {
         base.OnSourceInitialized(e);
+        RestoreSize();
         _hotkeys = new HotkeyService(this);
         if (!_hotkeys.Register(HotkeyService.Control | HotkeyService.Alt, 0x49, ToggleFrameGeneration))
             HotkeyText.Text = "Ctrl+Alt+I is in use";
@@ -347,6 +348,7 @@ public partial class MainWindow : Window
         _settings.SceneChanges = SceneSwitch.IsChecked == true;
         _settings.FilterDuplicates = DuplicateSwitch.IsChecked == true;
         _settings.RemoveBlackBars = BlackBarsSwitch.IsChecked == true;
+        RememberSize();
         SettingsStore.Save(_settings);
     }
 
@@ -598,6 +600,7 @@ public partial class MainWindow : Window
         e.Cancel = true;
         if (_closing) return;
         _closing = true;
+        if (_ready) SaveSettings();             // the window's size
         _install?.Cancel();
         _benchmarkCancel?.Cancel();
         _timer.Stop();

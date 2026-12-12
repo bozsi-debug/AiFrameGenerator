@@ -27,6 +27,10 @@ internal sealed class Settings
     public bool FilterDuplicates { get; set; }
     public string Aspect { get; set; } = "Off";
     public bool RemoveBlackBars { get; set; }
+
+    /// <summary>The window's size when the user last resized it (device-independent pixels); null: fit the content.</summary>
+    public double? WindowWidth { get; set; }
+    public double? WindowHeight { get; set; }
 }
 
 internal static class SettingsStore

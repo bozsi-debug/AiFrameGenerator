@@ -390,8 +390,11 @@ public sealed partial class InterpolationSession
 
                         // ---- cadence gate -----------------------------------------------------------------
                         GridClass grid = estimator.Classify(time);
-                        if (grid == GridClass.OffGrid && fs.ChangedFraction < MinorChange && !faint.LooksLikeFilm(fs))
+                        if (grid == GridClass.OffGrid && (fs.ChangedFraction < MinorChange || (fs.HasPrevious && fs.StrongTiles == 0))
+                            && !faint.LooksLikeFilm(fs))
                         {
+                            // (Nothing that changes clearly is no film frame either when it is off the grid: the
+                            // repeated picture of a pulldown changes a fifth of a dark, grainy video by noise alone.)
                             // (A frame that changes as much as the film's own frames is one of them, a refresh late:
                             // a Short whose moving part covers 11% of the window lost its lock at every such frame.)
                             // A caret blink or a hover highlight between two content frames. The next content
@@ -402,6 +405,7 @@ public sealed partial class InterpolationSession
                             if (!faint.IsMinor(fs) || Qpc.Now - lastAcceptedAt > Math.Max(4 * ctx.SourcePeriod, 0.25))
                                 estimator.NoteDropped();
                             stats.CountOffGrid();
+                            Trace($"frame {id}: off the grid, dropped (+{(time - lastAcceptedTime) * 1000:F1} ms, changed {fs.ChangedFraction:P1} strongly {fs.StrongFraction:P1})");
                             stored.Id = -1;
                             continue;
                         }
@@ -412,6 +416,7 @@ public sealed partial class InterpolationSession
                             // then, and taken for the film frame it pushed the real one off the grid and broke
                             // the lock (measured on YouTube Shorts: every few seconds).
                             stats.CountMinor();
+                            Trace($"frame {id}: faint or small redraw, dropped (+{(time - lastAcceptedTime) * 1000:F1} ms, changed {fs.ChangedFraction:P1} strongly {fs.StrongFraction:P1})");
                             stored.Id = -1;
                             continue;
                         }
@@ -437,7 +442,8 @@ public sealed partial class InterpolationSession
                         {
                             Trace($"frame {id}: +{(time - lastAcceptedTime) * 1000:F2} ms ({(time - lastAcceptedTime) / ctx.Clock.Period:F2} refreshes), " +
                                   $"age {(Qpc.Now - time) * 1000:F1} ms, {stamp.Mode}{(stamp.Discontinuity ? " discontinuity" : "")}" +
-                                  $"{(stamp.Discontinuity && stamp.Mode == CadenceMode.Free && estimator.LastUnlockReason is string why ? $" ({why})" : "")}, " +
+                                  $"{(stamp.Discontinuity && stamp.Mode == CadenceMode.Free && estimator.LastUnlockReason is string why ? $" ({why})" : "")}" +
+                                  $"{(estimator.PulldownCycle > 0 ? $" pulldown {estimator.PulldownCycle}" : "")} period {estimator.Period * 1000:F2}, " +
                                   $"changed {fs.ChangedFraction:P1} strongly {fs.StrongFraction:P1}, accepted {accepted}");
                             lastAcceptedTime = time;
                         }

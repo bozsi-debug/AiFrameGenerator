@@ -9,6 +9,13 @@ namespace InterpolatIt.Timing;
 /// would bake that judder into the output. Locked mode fits a line through the arrivals and tracks it with a
 /// small-gain PLL. Sources without a stable period (games with varying frame time) stay in free mode.
 /// </para>
+/// <para>
+/// Pulldown: a film made at 24 FPS and uploaded at 30 FPS repeats every fourth picture, so its new pictures arrive
+/// 33-33-33-67 ms apart (on a 60 FPS upload: 50-33). The repeats are dropped before they get here. Such arrivals are
+/// off any even grid by up to a quarter of the film's period, but they are off by the same amount at the same place
+/// in every cycle. The estimator recognises that, locks onto the film's own period and stamps the pictures evenly
+/// (inverse telecine): measured on a YouTube music video, 24-in-30 flapped between 28.6 and 30 FPS without it.
+/// </para>
 /// </summary>
 public sealed class CadenceEstimator
 {
@@ -61,6 +68,24 @@ public sealed class CadenceEstimator
     private uint _gridBits;         // 1 = off-grid, most recent arrival in bit 0
     private int _gridArrivals;
     private bool _forceUnlock;
+    // Pulldown (see the summary): the cycle length in film frames (0 = none) and where in the cycle each arrival lands
+    // compared with the film's even grid.
+    private const int MaxCycle = 6;
+    private int _cycle;
+    private int _phase;                     // position of the last accepted frame in the cycle
+    private readonly double[] _offsets = new double[MaxCycle];
+    // A lock on the container's rate with one frame missing at the same place in every cycle is a pulldown that the
+    // first fit missed (a repeated picture slipped into the search, or the gaps were read as dropped frames): seen
+    // often enough, the lock is given up so that the next search finds the film's own rate.
+    private const int RegularGapsForPulldown = 4;
+    private const int MaxPulldownRetries = 3;
+    private long _ticksSinceGap;
+    private long _lastGapSpacing;
+    private int _regularGaps;
+    private int _pulldownRetries;
+    private int _fitCycle;                  // what the last successful fit found
+    private int _fitPhase;
+    private readonly double[] _fitOffsets = new double[MaxCycle];
 
     public CadenceEstimator(double refreshPeriod)
     {
@@ -79,6 +104,9 @@ public sealed class CadenceEstimator
     /// <summary>Locked source period in seconds; NaN while free.</summary>
     public double Period => Mode == CadenceMode.Locked ? _period : double.NaN;
 
+    /// <summary>Film frames per pulldown cycle while locked onto a pulldown pattern (24 FPS in 30: 4); 0 otherwise.</summary>
+    public int PulldownCycle => Mode == CadenceMode.Locked ? _cycle : 0;
+
     /// <summary>How often the locked grid was moved to follow the arrivals to another refresh.</summary>
     public long PhaseSlips { get; private set; }
 
@@ -87,6 +115,13 @@ public sealed class CadenceEstimator
 
     /// <summary>Largest distance from the grid that still counts as on-grid: quantisation gives +-0.5 refresh.</summary>
     public double Tolerance => 0.6 * RefreshPeriod + 0.0005;
+
+    /// <summary>
+    /// On-grid distance under a pulldown lock. Wider than <see cref="Tolerance"/>: each place in the cycle has its own
+    /// quantisation, and a browser presents a frame a refresh late now and then (measured on YouTube: 40-25 ms instead
+    /// of 33-33). The repeated picture the pattern is about is a whole container frame away, so there is room.
+    /// </summary>
+    public double PulldownTolerance => 1.1 * RefreshPeriod + 0.0005;
 
     /// <summary>Median of the recent raw intervals (free mode's stand-in for a period); NaN without history.</summary>
     public double MedianInterval
@@ -111,6 +146,8 @@ public sealed class CadenceEstimator
         _gridBits = 0;
         _gridArrivals = 0;
         _forceUnlock = false;
+        _cycle = 0;
+        _pulldownRetries = 0;
         _requiredIntervals = LockIntervals;
         _lockFailures = 0;
         _probation = 0;
@@ -128,6 +165,7 @@ public sealed class CadenceEstimator
         // The lock was judged stale: the next arrival is let through to start the new search. (Off-grid arrivals
         // are dropped, so when the source has shifted its phase none would otherwise ever arrive.)
         if (_forceUnlock) return GridClass.Unknown;
+        if (_cycle > 0) return Math.Abs(PulldownError(captureTime, out _)) <= PulldownTolerance ? GridClass.OnGrid : GridClass.OffGrid;
         double steps = Math.Round((captureTime - _lastStamp) / _period);
         if (steps < 1) return GridClass.OffGrid;
         return Math.Abs(captureTime - (_lastStamp + steps * _period)) <= Tolerance ? GridClass.OnGrid : GridClass.OffGrid;
@@ -181,6 +219,7 @@ public sealed class CadenceEstimator
                 return Unlock(captureTime, "off-grid arrivals became the rule", keepInterval: interval);
             }
             PushGrid(offGrid: false);
+            if (_cycle > 0) return AcceptPulldown(captureTime, interval);
 
             // Which tick is this frame? A frame cannot arrive before it exists, but it can arrive late (a busy
             // renderer, a network). So an arrival is the next tick when it is at most the tolerance early for
@@ -261,6 +300,21 @@ public sealed class CadenceEstimator
                 return Unlock(captureTime, "period wandered", keepInterval: interval);
             }
 
+            _ticksSinceGap += steps;
+            if (hit && steps == 2)
+            {
+                _regularGaps = _ticksSinceGap == _lastGapSpacing && _ticksSinceGap is >= 3 and <= MaxCycle + 1 ? _regularGaps + 1 : 1;
+                _lastGapSpacing = _ticksSinceGap;
+                _ticksSinceGap = 0;
+                if (_regularGaps >= RegularGapsForPulldown && _pulldownRetries < MaxPulldownRetries)
+                {
+                    _pulldownRetries++;
+                    _priorPeriod = double.NaN;
+                    return Unlock(captureTime, "a pulldown pattern showed up", keepInterval: null);
+                }
+            }
+            else if (steps > 1) _regularGaps = 0;
+
             _tick += steps;
             _ticksSinceSlip += steps;
             _ticksSinceLock += steps;
@@ -276,6 +330,11 @@ public sealed class CadenceEstimator
         if (_freeFrames >= _probation && TryLock(out double fittedPeriod, out double fittedStamp))
         {
             Mode = CadenceMode.Locked;
+            _cycle = _fitCycle;
+            _phase = _fitPhase;
+            _ticksSinceGap = _lastGapSpacing = 0;
+            _regularGaps = 0;
+            _fitOffsets.AsSpan().CopyTo(_offsets);
             _period = _lockedPeriod = fittedPeriod;
             _lastStamp = fittedStamp;
             _misses = _sameMisses = 0;
@@ -312,6 +371,7 @@ public sealed class CadenceEstimator
         }
         Mode = CadenceMode.Free;
         _period = double.NaN;
+        _cycle = 0;
         _historyCount = _historyNext = 0;
         if (keepInterval is double d) PushHistory(d);
         _misses = _sameMisses = 0;
@@ -347,6 +407,7 @@ public sealed class CadenceEstimator
 
     private bool TryLock(out double period, out double stamp)
     {
+        _fitCycle = 0;
         // The quick re-lock after a pause is for sources that have been well-behaved, and only when the few
         // intervals seen since agree with the period from before the pause. (Three intervals fit almost any
         // line: after a start-up stall "1, 2, 2 refreshes" was taken for a 72 fps cadence, and that lock then
@@ -381,6 +442,7 @@ public sealed class CadenceEstimator
         //    right reading of that.
         k.Fill(1);
         if (FitLine(d, k, out period, out stamp)) return true;
+        if (!hasPrior && FitPulldown(d, out period, out stamp)) return true;
 
         // 2. Some frames are missing: each interval is k periods with integer k >= 1.
         double mean = 0;
@@ -404,6 +466,140 @@ public sealed class CadenceEstimator
             if (k[i] == 1) singles++;
         if (singles < 0.6 * n) return false;        // mostly gaps (animation "on twos"): not a usable cadence
         return FitLine(d, k, out period, out stamp);
+    }
+
+    /// <summary>
+    /// Every arrival is the next film frame, but the arrivals sit off the even line in a pattern that repeats every
+    /// few frames (pulldown, see the summary). Accepted when the arrivals at the same place in the cycle agree to within
+    /// the refresh quantisation, over at least two whole cycles.
+    /// </summary>
+    private bool FitPulldown(ReadOnlySpan<double> d, out double period, out double stamp)
+    {
+        period = stamp = double.NaN;
+        int n = d.Length;
+        if (n < 4) return false;
+        // Least squares through C_j = a + T * j (j = 0..n, C_0 = 0).
+        int m = n + 1;
+        Span<double> c = stackalloc double[m];
+        for (int i = 0; i < n; i++) c[i + 1] = c[i] + d[i];
+        double sk = 0, sc = 0, skk = 0, skc = 0;
+        for (int j = 0; j < m; j++) { sk += j; sc += c[j]; skk += (double)j * j; skc += j * c[j]; }
+        double denominator = m * skk - sk * sk;
+        if (denominator <= 0) return false;
+        double slope = (m * skc - sk * sc) / denominator;
+        double offset = (sc - slope * sk) / m;
+        if (!(slope > 2 * RefreshPeriod)) return false;     // a pattern needs room between the frames
+        Span<double> r = stackalloc double[m];
+        double amplitude = 0;
+        for (int j = 0; j < m; j++)
+        {
+            r[j] = c[j] - (offset + slope * j);
+            amplitude = Math.Max(amplitude, Math.Abs(r[j]));
+        }
+        if (amplitude > 0.45 * slope) return false;         // 24 in 30 swings about +-0.3 of a period, 24 in 60 +-0.1
+        double agree = 1.05 * RefreshPeriod + 0.0005;
+        for (int cycle = 2; cycle <= Math.Min(MaxCycle, n / 2); cycle++)
+        {
+            // Every arrival agrees with the one a cycle earlier, but for one that a browser presented a refresh off.
+            int disagreements = 0;
+            bool repeats = true;
+            for (int j = cycle; j < m && repeats; j++)
+            {
+                double difference = Math.Abs(r[j] - r[j - cycle]);
+                if (difference > 2 * agree) repeats = false;
+                else if (difference > agree && ++disagreements > 2) repeats = false;    // one odd frame shows up twice
+            }
+            if (!repeats) continue;
+            // The film's period from whole cycles only: a line through a cycle and a half leans towards the pattern
+            // (measured: 42.0 ms instead of 41.7 for 24 in 30, and the lock fell apart a few frames later).
+            double cycles = 0;
+            for (int j = cycle; j < m; j++) cycles += c[j] - c[j - cycle];
+            double filmPeriod = cycles / ((m - cycle) * cycle);
+            // The pattern itself: the mean offset from that grid at each place in the cycle, centred on zero.
+            double centre = 0;
+            for (int p = 0; p < cycle; p++)
+            {
+                double sum = 0;
+                int count = 0;
+                for (int j = p; j < m; j += cycle) { sum += c[j] - filmPeriod * j; count++; }
+                _fitOffsets[p] = sum / count;
+                centre += _fitOffsets[p] / cycle;
+            }
+            double low = double.PositiveInfinity, high = double.NegativeInfinity;
+            for (int p = 0; p < cycle; p++)
+            {
+                _fitOffsets[p] -= centre;
+                low = Math.Min(low, _fitOffsets[p]);
+                high = Math.Max(high, _fitOffsets[p]);
+            }
+            // A pattern flatter than the quantisation is no pattern: the plain fit would have taken such a source.
+            if (high - low <= RefreshPeriod) return false;
+            _fitCycle = cycle;
+            _fitPhase = n % cycle;
+            period = filmPeriod;
+            stamp = _lastCapture - _fitOffsets[_fitPhase];
+            return true;
+        }
+        return false;
+    }
+
+    /// <summary>
+    /// Pulldown lock: how far <paramref name="captureTime"/> is from where the pattern expects the next film frame,
+    /// and how many film periods after the last one that is.
+    /// </summary>
+    private double PulldownError(double captureTime, out int steps)
+    {
+        steps = 1;
+        double best = double.PositiveInfinity;
+        for (int s = 1; s <= 8; s++)
+        {
+            double error = captureTime - (_lastStamp + s * _period + _offsets[(_phase + s) % _cycle]);
+            if (Math.Abs(error) < Math.Abs(best)) { best = error; steps = s; }
+            if (error < 0) break;                           // later candidates are only further away
+        }
+        return best;
+    }
+
+    private SourceStamp AcceptPulldown(double captureTime, double interval)
+    {
+        double error = PulldownError(captureTime, out int steps);
+        int phase = (_phase + steps) % _cycle;
+        double stamp = _lastStamp + steps * _period;        // the film's own, even time
+        bool hit = Math.Abs(error) <= PulldownTolerance;
+        _earlyBits = (_earlyBits << 1) | (!hit && error < 0 ? 1u : 0u);
+        if (hit)
+        {
+            stamp += Alpha * error;
+            _period += Beta * error / steps;
+            _offsets[phase] += 0.1 * error;
+            _misses = 0;
+        }
+        else if (++_misses >= UnlockAfterMisses || System.Numerics.BitOperations.PopCount(_earlyBits & HealthMask) >= EarlyFramesToUnlock)
+        {
+            _priorPeriod = double.NaN;
+            return Unlock(captureTime, "the pulldown pattern changed", keepInterval: interval);
+        }
+        _health = (_health << 1) | (hit && steps == 1 ? 1u : 0u);
+        if (_healthCount < HealthWindow) _healthCount++;
+        if (_healthCount == HealthWindow && System.Numerics.BitOperations.PopCount(_health & HealthMask) < HealthMinimum)
+        {
+            _priorPeriod = double.NaN;
+            return Unlock(captureTime, "too few plain hits", keepInterval: interval);
+        }
+        if (Math.Abs(_period - _lockedPeriod) > 0.03 * _lockedPeriod)
+        {
+            _priorPeriod = double.NaN;
+            return Unlock(captureTime, "period wandered", keepInterval: interval);
+        }
+        _phase = phase;
+        _tick += steps;
+        _ticksSinceLock += steps;
+        // A pulldown lock that holds is worth looking for again later; one that keeps failing is not (every search
+        // re-anchors the picture: measured, 17 re-anchors in 5 s on a video that mixes two pulldown patterns).
+        if (_ticksSinceLock >= ProvenLockTicks) { _requiredIntervals = LockIntervals; _pulldownRetries = 0; }
+        if (_ticksSinceLock >= ForgivenLockTicks) _lockFailures = 0;
+        _lastStamp = stamp;
+        return new SourceStamp(stamp, _tick, CadenceMode.Locked, _period, false);
     }
 
     /// <summary>

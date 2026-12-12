@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- **Films in a faster container (pulldown).** A film made at 24 or 25 FPS and uploaded at 30 (or 60) FPS repeats a picture every few frames, so its new pictures arrive unevenly, for example 33-33-33-33-67 ms. The frame pacing took that for 30 FPS with frames missing, or did not lock at all: the source jumped between 28.6 and 30 FPS and the motion stuttered (reported on a YouTube music video). The pacing now recognises the repeating pattern, locks onto the film's own rate and spaces its pictures evenly (inverse telecine), so the motion is smoother than in the browser itself. Replayed on 15 seconds of that video captured on a 200 Hz display, the pacing was locked for 8.3 seconds instead of 5.4, with evenly spaced pictures instead of 33-67 ms steps.
+- A repeated picture that arrives off the grid is dropped also when compression noise makes it change a larger part of a dark, grainy picture.
+- **The window can be resized.** It used to be as tall as its content, which filled a 1080p screen. It now opens no taller than most of the screen (the rest scrolls), can be resized freely and remembers its size.
+- `AIVideoFrameGeneration.exe` shows the app icon in Explorer and on the taskbar; it had the plain Windows program icon.
+
 ## 1.2.1
 
 - **Windows 10.** Frame generation did not start on Windows 10: it stopped with "Unable to find an entry point named 'DCompositionWaitForCompositorClock' in DLL 'dcomp.dll'" ([issue #3](https://github.com/bozsi-debug/AiFrameGenerator/issues/3)). The app timed its frames with Windows' compositor clock, which only Windows 11 has. On Windows 10 it now waits for the refresh (vblank) of the display the video is on, and moves to the other display when the window does. Copy diagnostics names the clock in use. Tested on Windows 11 by forcing the Windows 10 path (`--vblank-clock` in the CLI): a 24 FPS test film at 100 FPS showed no missed frames, the same as with the compositor clock. It has not been tested on Windows 10 itself.

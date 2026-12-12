@@ -366,4 +366,83 @@ public class CadenceEstimatorTests
         Assert.Equal(0, unlocks);
         Assert.Equal(CadenceMode.Locked, estimator.Mode);
     }
+
+    /// <summary>
+    /// A film at <paramref name="film"/> FPS uploaded at <paramref name="container"/> FPS: the times at which a new picture
+    /// appears (the repeated pictures are dropped before the estimator, as the pipeline does).
+    /// </summary>
+    private static double[] Pulldown(double film, double container, double refresh, int count)
+    {
+        var presents = new List<double>();
+        long previous = -1;
+        for (int slot = 0; presents.Count < count; slot++)
+        {
+            long picture = (long)Math.Floor(slot * film / container + 1e-9);
+            if (picture != previous) presents.Add(0.0003 + slot / container);
+            previous = picture;
+        }
+        return Sim.Quantise(presents, refresh);
+    }
+
+    [Theory]
+    [InlineData(24, 30, 200)]   // measured: a YouTube music video, 33-33-33-67 ms
+    [InlineData(24, 30, 144)]
+    [InlineData(24, 30, 120)]
+    [InlineData(25, 30, 200)]   // measured: a PAL music video on YouTube, 33-33-33-33-67 ms
+    [InlineData(25, 30, 144)]
+    [InlineData(24, 60, 200)]   // 3:2 pulldown, 50-33 ms
+    [InlineData(24, 60, 144)]
+    [InlineData(24, 60, 60)]    // on 60 Hz this is plain quantisation, and locks the ordinary way
+    public void A_film_in_a_faster_container_locks_on_the_film_rate_with_even_stamps(double film, double container, double refresh)
+    {
+        var estimator = new CadenceEstimator(1.0 / refresh);
+        double[] captures = Pulldown(film, container, refresh, 300);
+        var stamps = captures.Select(estimator.Accept).ToArray();
+
+        Assert.Equal(CadenceMode.Locked, estimator.Mode);
+        int lockedAt = Array.FindIndex(stamps, s => s.Mode == CadenceMode.Locked);
+        Assert.InRange(lockedAt, 1, 14);
+        Assert.All(stamps.Skip(lockedAt), s => Assert.Equal(CadenceMode.Locked, s.Mode));
+        Assert.InRange(estimator.Period, 0.998 / film, 1.002 / film);
+        for (int i = lockedAt + 20; i < stamps.Length; i++)
+        {
+            Assert.InRange(stamps[i].Time - stamps[i - 1].Time, 1.0 / film - 0.0012, 1.0 / film + 0.0012);
+            Assert.Equal(stamps[i - 1].Tick + 1, stamps[i].Tick);
+        }
+    }
+
+    [Fact]
+    public void A_repeated_picture_that_was_not_dropped_is_off_the_pulldown_grid()
+    {
+        const double refresh = 200;
+        var estimator = new CadenceEstimator(1.0 / refresh);
+        // The 61st new picture is shown twice: its repeat comes 33 ms after it, the next new picture 67 ms after it.
+        double[] captures = Pulldown(24, 30, refresh, 61);
+        foreach (double c in captures) estimator.Accept(c);
+        Assert.Equal(4, estimator.PulldownCycle);
+        double next = Pulldown(24, 30, refresh, 62)[^1], last = captures[^1];
+        Assert.InRange(next - last, 0.060, 0.070);
+        Assert.Equal(GridClass.OnGrid, estimator.Classify(next));
+        Assert.Equal(GridClass.OffGrid, estimator.Classify(last + 1.0 / 30));
+    }
+
+    [Fact]
+    public void A_repeated_picture_in_the_first_search_ends_in_a_pulldown_lock_all_the_same()
+    {
+        // Measured on that music video: the repeat that came before the faint-redraw gate was active joined the first
+        // search, which then locked on 30 FPS with every sixth frame missing - and stayed there, stamping the film's
+        // frames 33-33-33-33-67 ms apart.
+        const double refresh = 200;
+        var captures = Pulldown(25, 30, refresh, 400).ToList();
+        int gapAt = Enumerable.Range(1, 10).First(i => captures[i] - captures[i - 1] > 0.05);
+        captures.Insert(gapAt, captures[gapAt - 1] + 0.035);        // the repeat, one container frame later
+        var estimator = new CadenceEstimator(1.0 / refresh);
+        var stamps = captures.Select(estimator.Accept).ToArray();
+
+        Assert.Equal(5, estimator.PulldownCycle);
+        Assert.InRange(estimator.Period, 0.998 / 25, 1.002 / 25);
+        int pulldownFrom = stamps.Length - 100;
+        for (int i = pulldownFrom; i < stamps.Length; i++)
+            Assert.InRange(stamps[i].Time - stamps[i - 1].Time, 0.04 - 0.0012, 0.04 + 0.0012);
+    }
 }

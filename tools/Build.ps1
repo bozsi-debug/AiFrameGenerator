@@ -41,9 +41,11 @@ Copy-Item -LiteralPath (Join-Path $winml 'license.txt') -Destination (Join-Path 
 Copy-Item -LiteralPath (Join-Path $winml 'ThirdPartyNotices.txt') -Destination (Join-Path $notices 'Windows-ML-Runtime-ThirdPartyNotices.txt')
 
 $manifest = Join-Path $root 'src/app.manifest'
+# The same icon as the application's windows (drawn by engine/tools/make-icon.ps1), for Explorer and the taskbar.
+$icon = Join-Path $engine 'src/InterpolatIt.App/Assets/Interpolate-it.ico'
 $temporaryLauncher = Join-Path $work 'AIVideoFrameGeneration.exe'
 $launcher = Join-Path $root 'AIVideoFrameGeneration.exe'
-& $compiler /nologo /target:winexe /platform:x64 /optimize+ /warnaserror+ "/out:$temporaryLauncher" "/win32manifest:$manifest" /reference:System.Windows.Forms.dll (Join-Path $root 'src/Program.cs') (Join-Path $root 'src/ProcessJob.cs')
+& $compiler /nologo /target:winexe /platform:x64 /optimize+ /warnaserror+ "/out:$temporaryLauncher" "/win32manifest:$manifest" "/win32icon:$icon" /reference:System.Windows.Forms.dll (Join-Path $root 'src/Program.cs') (Join-Path $root 'src/ProcessJob.cs')
 if ($LASTEXITCODE -ne 0) { throw 'Launcher build failed.' }
 
 $runtime = Join-Path $root 'runtime/FrameGeneration'
