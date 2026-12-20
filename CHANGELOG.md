@@ -1,8 +1,10 @@
 # Changelog
 
-## Unreleased
+## 1.4.2
 
 - **A card too slow for frame generation steps aside.** On integrated graphics such as Intel UHD, one in-between frame took 50 ms, so the output fell to 22 FPS, below the 24 of the film itself (a shared benchmark). When the AI cannot make even one in-between frame per video frame and the output gains less than a fifth, the overlay now steps aside after four seconds, and the window shows itself at its own rate. The status block says why. Frame generation is tried again when the video's rate drops far enough, after switching it off and on, at another window size, and once a minute later in case the load came from another application. The benchmark still measures such a card.
+- **A narrow race on resizing or stopping.** The overlay could still be using the pictures of a frame that the pipeline had just freed, when the window changed size or frame generation stopped. It was never seen to crash, and it is now closed: a frame is kept until the overlay is done with it. Found and fixed by Harry-2546 ([#10](https://github.com/bozsi-debug/AiFrameGenerator/pull/10)).
+- **Nothing is left behind when frame generation cannot start.** When starting failed (for example because the diagnostics log could not be written), an overlay window and the graphics device stayed behind, one more with every try. Found and fixed by Harry-2546 ([#11](https://github.com/bozsi-debug/AiFrameGenerator/pull/11)).
 
 ## 1.4.1
 
