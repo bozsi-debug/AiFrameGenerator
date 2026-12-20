@@ -135,50 +135,58 @@ public sealed partial class InterpolationSession : IDisposable
             Phase = Math.Clamp(options.PresentPhase, 0.05, 0.95),
             FixedSpacing = options.FollowDisplay ? 1 : 0,
         };
-        var gpu = GpuDevice.Create(options.AdapterLuid);
-        string gpuPriority = options.RaiseGpuPriority ? gpu.RaiseSchedulingPriority() : "not raised";
-        OverlayWindow overlay;
+        // The log comes first: a path that cannot be written then leaves no device or overlay window behind.
+        if (options.PacingLogPath is not null) _log = new PacingLog(options.PacingLogPath);
+        // From here on, whatever was made is given back if a later step throws.
+        GpuDevice? gpu = null;
+        OverlayWindow? overlay = null;
         try
         {
+            gpu = GpuDevice.Create(options.AdapterLuid);
+            string gpuPriority = options.RaiseGpuPriority ? gpu.RaiseSchedulingPriority() : "not raised";
             overlay = new OverlayWindow(hwnd, target.Bounds);
+            _ctx = new SessionContext
+            {
+                Options = options,
+                Gpu = gpu,
+                Overlay = overlay,
+                Tracker = tracker,
+                Clock = clock,
+                Scheduler = scheduler,
+                Stats = new EngineStats
+                {
+                    RefreshHz = measuredRefresh ? 1.0 / refreshPeriod : 0,
+                    RequestedTargetFps = options.FollowDisplay ? null : options.ManualTargetFps,
+                    FollowsDisplay = options.FollowDisplay,
+                    GpuPriority = gpuPriority,
+                },
+                Log = _log,
+                Phase = Math.Clamp(options.PresentPhase, 0.05, 0.95),
+                SyncInterval = (uint)Math.Clamp(options.SyncInterval, 0, 1),
+                CalibrateLag = options.CalibrateLag,
+            };
+            _ctx.Enabled = options.StartEnabled;
+            _ctx.Enhance = options.Enhance;
+            _ctx.Upscale = options.Upscale;
+            _ctx.Sharpening = Math.Clamp(options.Sharpening, 0f, Presentation.FsrSharpener.MaxAmount);
+            _hudOptions = options.Hud;
+            _hud = new Hud(gpu);
+            _ctx.DrawHud = DrawHud;
+            _ctx.StopRequested += () => Stopped?.Invoke(_ctx.StopReason ?? "stopped");
+
+            _presenterThread = new Thread(new Presenter(_ctx).Run) { IsBackground = true, Name = "InterpolatIt presenter" };
+            _pipelineThread = new Thread(PipelineMain) { IsBackground = true, Name = "InterpolatIt pipeline", Priority = ThreadPriority.AboveNormal };
         }
         catch
         {
-            gpu.Dispose();
+            _hud?.Dispose();
+            _ctx?.Queue.Dispose();
+            _ctx?.Stop.Dispose();
+            overlay?.Dispose();
+            gpu?.Dispose();
+            _log?.Dispose();
             throw;
         }
-        if (options.PacingLogPath is not null) _log = new PacingLog(options.PacingLogPath);
-        _ctx = new SessionContext
-        {
-            Options = options,
-            Gpu = gpu,
-            Overlay = overlay,
-            Tracker = tracker,
-            Clock = clock,
-            Scheduler = scheduler,
-            Stats = new EngineStats
-            {
-                RefreshHz = measuredRefresh ? 1.0 / refreshPeriod : 0,
-                RequestedTargetFps = options.FollowDisplay ? null : options.ManualTargetFps,
-                FollowsDisplay = options.FollowDisplay,
-                GpuPriority = gpuPriority,
-            },
-            Log = _log,
-            Phase = Math.Clamp(options.PresentPhase, 0.05, 0.95),
-            SyncInterval = (uint)Math.Clamp(options.SyncInterval, 0, 1),
-            CalibrateLag = options.CalibrateLag,
-        };
-        _ctx.Enabled = options.StartEnabled;
-        _ctx.Enhance = options.Enhance;
-        _ctx.Upscale = options.Upscale;
-        _ctx.Sharpening = Math.Clamp(options.Sharpening, 0f, Presentation.FsrSharpener.MaxAmount);
-        _hudOptions = options.Hud;
-        _hud = new Hud(gpu);
-        _ctx.DrawHud = DrawHud;
-        _ctx.StopRequested += () => Stopped?.Invoke(_ctx.StopReason ?? "stopped");
-
-        _presenterThread = new Thread(new Presenter(_ctx).Run) { IsBackground = true, Name = "InterpolatIt presenter" };
-        _pipelineThread = new Thread(PipelineMain) { IsBackground = true, Name = "InterpolatIt pipeline", Priority = ThreadPriority.AboveNormal };
     }
 
     /// <summary>Starts interpolating the target window. Throws when the window cannot be captured or covered.</summary>
