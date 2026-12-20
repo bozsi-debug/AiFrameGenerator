@@ -48,8 +48,8 @@ The first time a model and picture size are used with TensorRT, the network is c
 
 | | |
 |---|---|
-| Windows | Windows 11 24H2 or newer, 64-bit. Windows 10 is in beta: it is not tested here, but a [shared benchmark](https://github.com/bozsi-debug/AiFrameGenerator/issues/5) from Windows 10 21H2 showed all 72 of 72 FPS. Windows 10 may keep the yellow capture border around the video window. |
-| Graphics | A DirectX 12 graphics card. TensorRT needs an NVIDIA RTX card of the 20, 30, 40 or 50 series. |
+| Windows | Windows 11 24H2 or newer, 64-bit. Windows 10 is in beta: it is not tested here, but a [shared benchmark](https://github.com/bozsi-debug/AiFrameGenerator/issues/9) from Windows 10 21H2 showed 71.6 and 72 of 72 FPS, with no frame dropped. Windows 10 may keep the yellow capture border around the video window. |
+| Graphics | A DirectX 12 graphics card. TensorRT needs an NVIDIA RTX card of the 20, 30, 40 or 50 series. Integrated graphics such as Intel UHD are too slow: see [the benchmark results](docs/benchmarks.md). |
 | Disk | 400 MB, plus about 600 MB for TensorRT |
 
 ## Measured results
@@ -64,7 +64,7 @@ On an RTX 2080 SUPER with a 3440 × 1440, 200 Hz display, RIFE 4.6 and TensorRT:
 
 A film in a browser ran at 200 FPS for three minutes with an average of 199. See [the measurements](docs/advanced-frame-generation.md), [TensorRT against DirectML](docs/tensorrt-benchmark.md) and [the model comparison](docs/store-readiness.md#models).
 
-Results from other graphics cards are collected with the Benchmark button. With TensorRT an in-between frame takes 1.3 ms on an RTX 5090, 1.4 ms on an RTX 5080, 3.0 ms on an RTX 2080 SUPER, 4.0 ms on an RTX 3060 and 5.2 ms on an RTX 3050 laptop: see [the benchmark results](docs/benchmarks.md) and the [shared results](https://github.com/bozsi-debug/AiFrameGenerator/issues?q=label%3Abenchmark).
+Results from other graphics cards are collected with the Benchmark button. With TensorRT an in-between frame takes 1.4 ms on an RTX 5090 and an RTX 5080, 3.0 ms on an RTX 2080 SUPER, 4.0 ms on an RTX 3060 and 5.2 ms on an RTX 3050 laptop: see [the benchmark results](docs/benchmarks.md) and the [shared results](https://github.com/bozsi-debug/AiFrameGenerator/issues?q=label%3Abenchmark).
 
 ## Known limits
 

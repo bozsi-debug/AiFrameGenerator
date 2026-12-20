@@ -36,8 +36,8 @@ Shared results: [issues labelled benchmark](https://github.com/bozsi-debug/AiFra
 
 | Graphics card | Display | Engine | AI ms (p95) | Inference size | Room (FPS) | Target | Shown | Late | Dropped | GPU load | App |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| RTX 5090 32 GB, driver 617.14, Windows 10 | 3840 × 2160, 144 Hz | TensorRT | 1.3 (1.4) | 832×448 | 764 | 72 | 72 | 0 | 0 | — | 1.3.1 |
-| RTX 5090 32 GB, driver 617.14, Windows 10 | 3840 × 2160, 144 Hz | DirectML | 1.8 (1.9) | 768×512 | 557 | 72 | 72 | 2 | 0 | — | 1.3.1 |
+| RTX 5090 32 GB, driver 621.47, Windows 10 | 3840 × 2160, 144 Hz | TensorRT | 1.4 (2.3) | 832×448 | 725 | 72 | 71.6 | 0 | 0 | 15 % | 1.4.0 |
+| RTX 5090 32 GB, driver 621.47, Windows 10 | 3840 × 2160, 144 Hz | DirectML | 1.7 (2.4) | 768×448 | 602 | 72 | 72 | 0 | 0 | 20 % | 1.4.0 |
 | RTX 5080 16 GB, driver 621.47 | 2560 × 1440, 144 Hz, HDR | TensorRT | 1.4 (1.6) | 832×448 | 691 | 72 | 62 | 1 | 0 | 15 % | 1.1.1 |
 | RTX 5080 16 GB, driver 621.47 | 2560 × 1440, 144 Hz, HDR | DirectML | 1.8 (1.9) | 768×448 | 543 | 72 | 71.7 | 2 | 1 | 15 % | 1.1.1 |
 | RTX 2080 SUPER 8 GB, driver 621.47 | 3440 × 1440, 200 Hz | TensorRT | 3.0 (3.2) | 832×448 | 330 | 100 | 100 | 1 | 0 | 33 % | 1.1.0 |
@@ -46,9 +46,11 @@ Shared results: [issues labelled benchmark](https://github.com/bozsi-debug/AiFra
 | RTX 3060 12 GB, driver 621.01 | 2560 × 1440, 180 Hz, HDR | DirectML | 5.9 (6.2) | 768×448 | 169 | 60 | 60 | 1 | 0 | 39 % | 1.3.1 |
 | RTX 3050 Laptop 4 GB, driver 621.47 | 1920 × 1080, 144 Hz | TensorRT | 5.2 (5.2) | 832×448 | 194 | 72 | 72 | 2 | 0 | 38 % | 1.4.1 |
 | RTX 3050 Laptop 4 GB, driver 621.47 | 1920 × 1080, 144 Hz | DirectML | 9.1 (9.1) | 768×448 | 110 | 72 | 72 | 0 | 0 | 41 % | 1.4.1 |
+| Intel UHD Graphics (integrated), driver 32.0.101.7095 | 1920 × 1080, 144 Hz | DirectML | 50.4 (50.7) | 768×448 | 20 | 72 | 22.1 | 248 | 633 | — | 1.4.1 |
 
-Fastest first, measured between 2026-12-11 and 2026-12-20 on Windows 11, except for the RTX 5090. More cards are added here from shared results. Thank you for those of the [RTX 5090](https://github.com/bozsi-debug/AiFrameGenerator/issues/5), [RTX 5080](https://github.com/bozsi-debug/AiFrameGenerator/issues/2), [RTX 3060](https://github.com/bozsi-debug/AiFrameGenerator/issues/4) and [RTX 3050 Laptop](https://github.com/bozsi-debug/AiFrameGenerator/issues/7).
+Fastest first, measured between 2026-12-11 and 2026-12-20 on Windows 11, except for the RTX 5090. More cards are added here from shared results. Thank you for those of the [RTX 5090](https://github.com/bozsi-debug/AiFrameGenerator/issues/9), [RTX 5080](https://github.com/bozsi-debug/AiFrameGenerator/issues/2), [RTX 3060](https://github.com/bozsi-debug/AiFrameGenerator/issues/4), [RTX 3050 Laptop](https://github.com/bozsi-debug/AiFrameGenerator/issues/7) and [Intel UHD Graphics](https://github.com/bozsi-debug/AiFrameGenerator/issues/8).
 
-- **RTX 5090.** The first result from Windows 10 (21H2). Its GPU load is left out: the report says 3 %, and gives exactly the same VRAM use for both engines, which no other card does. These are probably the readings of a second card of the same model, which the app could mix up until 1.4.0. DirectML ran at 768 × 512, with 14 % more pixels than on the other cards.
+- **RTX 5090.** The first result from Windows 10 (21H2). The table has the second of two runs, with 1.4.0. The computer has two RTX 5090s: one drives the display and runs the app, the other has no display and was busy with other work. [The first run](https://github.com/bozsi-debug/AiFrameGenerator/issues/5), with 1.3.1, showed the GPU load and VRAM of that other card, and DirectML ran at 768 × 512 instead of 768 × 448. Version 1.4.0 fixed both, and this run confirms it. The first run was close: 1.3 ms and 72 of 72 FPS with TensorRT, 1.8 ms and 72 of 72 with DirectML.
 - **RTX 5080.** Windows HDR was on, which version 1.1.1 did not handle yet. The TensorRT run showed 62 of 72 FPS although the AI needed only 1.4 ms per frame, so that row is worth measuring again. The RTX 3060 also ran with HDR on, with version 1.3.1, and showed every frame.
 - **RTX 3050 Laptop.** The first laptop and the first card with 4 GB, about 1 GB of which was in use during the test. The table has the second of two runs. [The first](https://github.com/bozsi-debug/AiFrameGenerator/issues/6), with 1.4.0, was close: 5.6 ms and 71.6 of 72 FPS with TensorRT, 9.0 ms and 72 of 72 with DirectML.
+- **Intel UHD Graphics.** The first card that is not from NVIDIA, and the first integrated one. Only DirectML runs on it, and its driver gives no GPU load or VRAM. At 50 ms per in-between frame it can make about 20 a second. Going from 24 to 72 FPS needs 48 a second, and even 2× needs 24, so the output stayed at 22 FPS, below the film's own 24. Integrated graphics like this are too slow for frame generation. The RTX 3050 Laptop is five times as fast with DirectML and ten times with TensorRT.
