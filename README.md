@@ -70,6 +70,7 @@ Results from other graphics cards are collected with the Benchmark button. With 
 
 - At a fixed output rate RIFE 4.6 or 4.7 runs in place of most other versions, because they place motion more evenly. The window says when this happens.
 - DRM-protected video and exclusive fullscreen games may not be capturable.
+- On a card too slow for frame generation, such as integrated graphics, the overlay steps aside and the window shows its own frames. The status block says so.
 - **Filter duplicate frames** is meant for game streams that send each picture twice. Leave it off for films.
 - With displays of different refresh rates, Windows draws all of them at the rate of the fastest. On a slower one the output follows that rate too, and the display shows as many of the frames as it can.
 - HDR video is recognised by its highlights or wide-gamut colours. Until the first of them appears it is shown as SDR, with shadows in 8 bits. Recordings of HDR video are SDR, and RTX Video upscaling pauses during it. [Details](docs/hdr-video.md#limits).

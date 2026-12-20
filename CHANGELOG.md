@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **A card too slow for frame generation steps aside.** On integrated graphics such as Intel UHD, one in-between frame took 50 ms, so the output fell to 22 FPS, below the 24 of the film itself (a shared benchmark). When the AI cannot make even one in-between frame per video frame and the output gains less than a fifth, the overlay now steps aside after four seconds, and the window shows itself at its own rate. The status block says why. Frame generation is tried again when the video's rate drops far enough, after switching it off and on, at another window size, and once a minute later in case the load came from another application. The benchmark still measures such a card.
+
 ## 1.4.1
 
 - **Blacks in HDR video.** With frame generation on, the shadows of real HDR video (YouTube HDR, films) turned black and its highlights were clipped (reported on Reddit with an RTX 5070 Ti). The app brought every picture on an HDR display to 8 bits, which is right for SDR video but has nothing between black and 0.075 nits. HDR video is now recognised and keeps its brightness and colours from 0 nits up: frames are kept in HDR10's own format and the overlay shows them in 16 bits. SDR video on an HDR desktop is handled as before. The status block says which of the two it is. Recordings stay SDR, and RTX Video upscaling pauses during HDR video. [Measurements](docs/hdr-video.md).

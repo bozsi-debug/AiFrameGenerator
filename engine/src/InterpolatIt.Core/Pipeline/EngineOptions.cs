@@ -21,6 +21,15 @@ public sealed class EngineOptions
     public bool FilterDuplicates { get; init; } = true;
     public bool AutomaticProfile { get; init; }
 
+    /// <summary>Step aside when the graphics card is too slow for frame generation (see
+    /// <see cref="InterpolatIt.Timing.SlowCardGate"/>): the window then shows itself at its own rate. The benchmark
+    /// keeps measuring instead.</summary>
+    public bool StepAsideWhenTooSlow { get; init; } = true;
+
+    /// <summary>Diagnostics: every inference takes at least this many milliseconds longer, to see what the engine
+    /// does on a slower card.</summary>
+    public double ExtraInferenceMs { get; init; }
+
     /// <summary>Delay line without AI: every captured frame is shown unchanged a fixed number of refreshes later.
     /// Used to verify capture, overlay alignment and pacing in isolation.</summary>
     public bool Passthrough { get; init; }
@@ -133,7 +142,7 @@ public enum EngineState
     Starting,       // creating capture, overlay, model session
     Waiting,        // running, but nothing to show: source idle, cadence still unknown, or target not coverable
     Interpolating,  // generated frames are on screen
-    Bypass,         // switched off by the user, or the source already runs at the output rate
+    Bypass,         // switched off by the user, the source already runs at the output rate, or the card is too slow
     Stopped,
     Failed,
 }

@@ -68,6 +68,7 @@ internal static class Program
                                                    shows, with the sound of its application
                      [--trace] [--dump-frames DIR]                         diagnostics
                      [--force-16bit]               16-bit (HDR) capture path on any display
+                     [--extra-inference-ms MS] [--keep-slow]   act as a slower card; keep generating when too slow
                      [--hdr-video auto|never|always]   HDR video: recognise it, treat all as SDR, or treat all as HDR
                      [--vblank-clock]              Windows 10 frame tick (DXGI vblank) instead of the compositor clock
                      [--tensorrt DIR [--cache DIR]]  TensorRT libraries (data/tensorrt/VERSION) and network cache

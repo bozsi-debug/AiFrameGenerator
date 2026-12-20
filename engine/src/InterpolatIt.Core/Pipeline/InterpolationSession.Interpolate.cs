@@ -133,6 +133,7 @@ public sealed partial class InterpolationSession
         bool stayLowered = false;
         int inferenceWidth = 0, inferenceHeight = 0;
         var repeats = new RepeatFilter();
+        var slowCard = new SlowCardGate();
 
         // The driver's clean-up of compressed video (optional): applied to a real frame just before it is first
         // put to use, so that frames that are never shown cost nothing.
@@ -314,6 +315,7 @@ public sealed partial class InterpolationSession
                             faint.Reset();
                             accepted = 0;
                             repeats.Clear();
+                            slowCard.Reset();                       // other work for the card: judged afresh
                             ctx.ContentWidth = 0;                   // keeps the overlay cloaked meanwhile
                             store.Configure(w, h);
                             enhanceOn = false;                      // prepared for the new size when it is first needed
@@ -472,7 +474,11 @@ public sealed partial class InterpolationSession
                             id++;
                             continue;
                         }
-                        if (!wasEnabled) ResetTimeline();
+                        if (!wasEnabled)
+                        {
+                            ResetTimeline();
+                            slowCard.Reset();                       // switching on again is a new try
+                        }
                         wasEnabled = true;
 
                         // Nothing is shown before the cadence is known: a schedule built on a guess would have
@@ -666,6 +672,27 @@ public sealed partial class InterpolationSession
                             id++;
                             continue;
                         }
+
+                        // ---- a card too slow for frame generation --------------------------------------------
+                        // When it cannot make even one in-between frame per source frame, the overlay shows fewer
+                        // pictures than the window itself (see SlowCardGate): it steps aside, as above.
+                        bool wasAside = slowCard.Aside;
+                        bool measuring = Options.StepAsideWhenTooSlow && stats.State == EngineState.Interpolating &&
+                            tensorRt?.IsCompiling != true && !(Options.AutomaticProfile && maxPixels > InferenceSizing.Tiers[0]);
+                        if (slowCard.Update(now, measuring, stats.InferenceMs, stats.SourceFps, stats.ActualFps))
+                        {
+                            if (!wasAside)
+                                Trace($"too slow: {slowCard.AsideInferenceMs:F1} ms per in-between frame at {stats.SourceFps:F1} fps, " +
+                                      $"{stats.ActualFps:F1} fps shown: stepping aside");
+                            stats.State = EngineState.Bypass;
+                            stats.Message = string.Create(System.Globalization.CultureInfo.InvariantCulture,
+                                $"the graphics card is too slow for frame generation ({slowCard.AsideInferenceMs:F0} ms per in-between frame, " +
+                                $"a new video frame every {1000 / stats.SourceFps:F0} ms): the original picture is shown");
+                            ctx.Queue.Clear();
+                            id++;
+                            continue;
+                        }
+                        if (wasAside) Trace("trying frame generation again");
                         stats.Message = null;
 
                         // ---- render the plan in the order it is due -----------------------------------------
@@ -708,6 +735,8 @@ public sealed partial class InterpolationSession
                             Enhance(b);
                             double t0 = Qpc.Now;
                             flow.Run(Math.Clamp(p.T, (float)model.MinTimestep, 1f - (float)model.MinTimestep));
+                            if (Options.ExtraInferenceMs > 0)
+                                for (double until = t0 + Options.ExtraInferenceMs / 1000; Qpc.Now < until;) Thread.Sleep(1);
                             double t1 = Qpc.Now;
                             synthesizer.UploadField(flow.Flow, flow.MaskLogit);
                             GpuFrame target = store.NextGenerated(b.Hdr);
@@ -756,7 +785,7 @@ public sealed partial class InterpolationSession
                 // ---- the source has gone quiet ----------------------------------------------------------
                 // A paused video or a stalled stream: the last picture planned is usually an in-between one.
                 // Put the newest real frame on screen, so that what stays there is what the window shows.
-                if (!flushed && ctx.Enabled && !bypassed && Qpc.Now - lastAcceptedAt > Math.Max(2.5 * ctx.SourcePeriod, 0.030))
+                if (!flushed && ctx.Enabled && !bypassed && !slowCard.Aside && Qpc.Now - lastAcceptedAt > Math.Max(2.5 * ctx.SourcePeriod, 0.030))
                 {
                     flushed = true;
                     PlannedFrame last;

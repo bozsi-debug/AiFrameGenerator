@@ -49,6 +49,9 @@ internal static class RunCommand
             TraceEvents = a.Has("trace"),
             DumpFramesDirectory = a.Get("dump-frames"),
             ForceHdrCapture = a.Has("force-16bit"),
+            ExtraInferenceMs = double.TryParse(a.Get("extra-inference-ms"), System.Globalization.NumberStyles.Float,
+                System.Globalization.CultureInfo.InvariantCulture, out double extraMs) ? extraMs : 0,
+            StepAsideWhenTooSlow = !a.Has("keep-slow"),
             HdrVideo = Enum.TryParse(a.Get("hdr-video") ?? "auto", ignoreCase: true, out HdrVideoMode hdrVideo) ? hdrVideo
                 : throw new ArgumentException($"--hdr-video is auto, never or always, not {a.Get("hdr-video")}"),
             TensorRtDirectory = a.Get("tensorrt"),

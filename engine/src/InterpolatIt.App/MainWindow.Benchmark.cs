@@ -118,6 +118,7 @@ public partial class MainWindow
             CacheDirectory = Path.Combine(SettingsStore.DataDirectory, "cache"),
             ModelId = BenchmarkPlan.ModelId,
             AutomaticProfile = false,
+            StepAsideWhenTooSlow = false,          // the benchmark measures what the card does
             MaxInferencePixels = BenchmarkPlan.MaxInferencePixels,
             InferenceSize = tensorRt ? null : BenchmarkPlan.DirectMlSize,
             RaiseGpuPriority = false,
