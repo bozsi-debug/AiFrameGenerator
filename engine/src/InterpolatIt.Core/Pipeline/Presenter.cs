@@ -186,6 +186,10 @@ internal sealed class Presenter
                     timer.WaitUntil(latest, ctx.Queue.ArrivedHandle);
                 }
                 if (stale > 0) ctx.Stats.CountStale(stale);
+                // The pipeline may free a queued frame (a resize, or the end of the session) while it is used here:
+                // it stays pinned until the present and the recording are done. One that is freed already is skipped.
+                if (had && !frame.Frame.TryPin()) had = false;
+                using var pinned = new GpuFrame.Pinned(had ? frame.Frame : null);
                 if (had && frame.Frame.Width == chain.Width && frame.Frame.Height == chain.Height
                     && (frame.Frame.Hdr == chain.Hdr || ChangeFormat(chain, frame.Frame.Hdr)))
                 {

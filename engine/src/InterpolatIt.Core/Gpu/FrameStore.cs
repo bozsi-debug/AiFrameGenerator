@@ -1,4 +1,5 @@
 using InterpolatIt.Core.Capture;
+using InterpolatIt.Core.Util;
 using Vortice.Direct3D11;
 using Vortice.DXGI;
 
@@ -26,8 +27,11 @@ public sealed class GpuFrame : IDisposable
     /// <summary>The content is no longer what was captured: the driver's clean-up has been applied to it.</summary>
     public bool Enhanced { get; set; }
 
+    private readonly GpuDevice _gpu;
+
     public GpuFrame(GpuDevice gpu, int width, int height, bool hdr = false)
     {
+        _gpu = gpu;
         Width = width;
         Height = height;
         Hdr = hdr;
@@ -38,11 +42,42 @@ public sealed class GpuFrame : IDisposable
         Target = gpu.Device.CreateRenderTargetView(Texture);
     }
 
+    private readonly UseCount _users = new();
+
+    /// <summary>
+    /// Keeps the textures alive while another thread works with them: the pipeline may free a frame that the presenter
+    /// has just taken from the queue (a resize, or the end of the session). False when the frame is freed already.
+    /// Each true must be matched by <see cref="Unpin"/>.
+    /// </summary>
+    public bool TryPin() => _users.TryEnter();
+
+    public void Unpin()
+    {
+        if (_users.Leave()) Free();
+    }
+
+    /// <summary>Unpins a frame (if any) when disposed, for <c>using</c>.</summary>
+    public readonly struct Pinned(GpuFrame? frame) : IDisposable
+    {
+        public void Dispose() => frame?.Unpin();
+    }
+
+    /// <summary>Frees the textures now, or when the last <see cref="TryPin"/> ends.</summary>
     public void Dispose()
     {
-        Target.Dispose();
-        View.Dispose();
-        Texture.Dispose();
+        if (_users.RequestFree()) Free();
+    }
+
+    /// <summary>Under the context lock, like the rest of the device's work: the last unpin happens on the presenter
+    /// thread while the pipeline and Media Foundation may be using the context.</summary>
+    private void Free()
+    {
+        using (_gpu.UseContext())
+        {
+            Target.Dispose();
+            View.Dispose();
+            Texture.Dispose();
+        }
     }
 }
 
