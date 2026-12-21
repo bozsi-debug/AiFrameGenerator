@@ -140,7 +140,9 @@ public sealed unsafe class FrameAnalyzer : IDisposable
 
     /// <summary>
     /// Runs the pass on <paramref name="source"/> and blocks until the result is read back.
-    /// <paramref name="tensor"/> receives 3 x Height x Width fp16 values (planar RGB in [0,1]).
+    /// <paramref name="tensor"/> receives 3 x Height x Width fp16 values (planar RGB in [0,1]). With 0 only the statistics
+    /// are read: most captured frames are dropped by them, and <see cref="CopyTensor"/> fetches the planes of one that
+    /// is kept.
     /// <para>
     /// For a frame in the HDR format <paramref name="hdrWhite"/> is the SDR white level in nits. The tensor then holds the
     /// picture as an SDR display would show it, with highlights compressed instead of cut off: that is the kind of
@@ -190,7 +192,7 @@ public sealed unsafe class FrameAnalyzer : IDisposable
             var map = ctx.Map(_staging, 0, MapMode.Read);
             try
             {
-                CopyPlanes(map, tensor);
+                if (tensor != 0) CopyPlanes(map, tensor);
                 stats = ReadStats(map, hasPrev);
             }
             finally
@@ -202,6 +204,25 @@ public sealed unsafe class FrameAnalyzer : IDisposable
         _current = prev;
         _hasPrevious = true;
         return stats;
+    }
+
+    /// <summary>The planes of the frame <see cref="Analyze"/> read last (it must not have run again since).</summary>
+    public void CopyTensor(nint tensor)
+    {
+        if (_staging is null) throw new InvalidOperationException("Configure must be called first.");
+        var ctx = _gpu.Context;
+        using (_gpu.UseContext())
+        {
+            var map = ctx.Map(_staging, 0, MapMode.Read);
+            try
+            {
+                CopyPlanes(map, tensor);
+            }
+            finally
+            {
+                ctx.Unmap(_staging, 0);
+            }
+        }
     }
 
     private static uint TapCount(int source, int destination)

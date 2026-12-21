@@ -372,7 +372,7 @@ public sealed partial class InterpolationSession
                         // ---- analysis ---------------------------------------------------------------------
                         double analysisBegan = Qpc.Now;
                         GpuFrame stored = store.StoreReal(frame, id);
-                        FrameStats fs = analyzer.Analyze(stored.View, w, h, w, h, tensor!.Pointer, stored.Hdr ? color.Current.WhiteNits : 0);
+                        FrameStats fs = analyzer.Analyze(stored.View, w, h, w, h, 0, stored.Hdr ? color.Current.WhiteNits : 0);
                         if (Qpc.Now - analysisBegan > 0.025) Trace($"copy + analysis of frame {id} took {(Qpc.Now - analysisBegan) * 1000:F0} ms");
                         double time = frame.Time;                   // the refresh at which this frame is on the glass
                         RepeatKind repeat = Options.FilterDuplicates && fs.HasPrevious
@@ -427,6 +427,7 @@ public sealed partial class InterpolationSession
                             continue;
                         }
                         SourceStamp stamp = estimator.Accept(time);
+                        analyzer.CopyTensor(tensor!.Pointer);       // only now: most frames that arrive are dropped above
                         faint.Accepted(fs, time);
                         stats.Accepted.Mark();
                         accepted++;
