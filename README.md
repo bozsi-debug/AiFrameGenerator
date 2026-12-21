@@ -4,7 +4,7 @@ AI frame generation for any window on Windows. Play a film in your browser, pick
 
 [**Download the latest release**](https://github.com/bozsi-debug/AiFrameGenerator/releases/latest) · [Quick start](#quick-start) · [Benchmark](docs/benchmarks.md) · [Build from source](#build-from-source) · [Results](docs/advanced-frame-generation.md) · [Support](#support) · [License](LICENSE)
 
-> **New in 1.4.2:** on a card too slow for frame generation, such as integrated graphics, the window now shows its own frames instead of fewer generated ones, and two fixes for rare problems. Since 1.4.1 real **HDR video** keeps its blacks, highlights and wide colours: [how it was measured](docs/hdr-video.md).
+> **New in 1.4.3:** less CPU work for the repeated pictures a browser delivers. Since 1.4.2 the window shows its own frames on a card too slow for frame generation, such as integrated graphics. Since 1.4.1 real **HDR video** keeps its blacks, highlights and wide colours: [how it was measured](docs/hdr-video.md).
 >
 > **Since 1.4:** an optional **FPS readout** in a corner of the video shows the source's rate and the rate that reaches the screen, such as 24 → 200 FPS. And on 1080p displays and laptops the window no longer opens with its title bar above the screen.
 >

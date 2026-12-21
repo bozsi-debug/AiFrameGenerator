@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.4.3
+
+- **Less work for frames that are not used.** A browser window delivers a picture on every refresh of the display, and most of them repeat the video frame before. The input of the AI was copied for every one of them, and is now copied only for the frames that are kept. By Harry-2546 ([#12](https://github.com/bozsi-debug/AiFrameGenerator/pull/12)), who measured 21 % less CPU use with a 4K window and 9 % less at 1280 × 720 on an RTX 5090, with the AI at 1280 × 704. On an RTX 2080 SUPER at 832 × 448 the check of an unused frame takes 0.33 ms instead of 0.47; the difference in the CPU use of the whole app was too small to measure there. The picture and the frame rate are the same.
+
 ## 1.4.2
 
 - **A card too slow for frame generation steps aside.** On integrated graphics such as Intel UHD, one in-between frame took 50 ms, so the output fell to 22 FPS, below the 24 of the film itself (a shared benchmark). When the AI cannot make even one in-between frame per video frame and the output gains less than a fifth, the overlay now steps aside after four seconds, and the window shows itself at its own rate. The status block says why. Frame generation is tried again when the video's rate drops far enough, after switching it off and on, at another window size, and once a minute later in case the load came from another application. The benchmark still measures such a card.
