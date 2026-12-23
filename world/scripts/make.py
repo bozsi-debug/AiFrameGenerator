@@ -5,7 +5,7 @@ from PIL import Image
 sys.stdout.reconfigure(encoding='utf-8')
 from gpu import Card, ROOT
 from models import Pool
-import finish, flush, level, measure, mirror, pack, upright
+import finish, flush, level, measure, mirror, pack, room, upright
 from sharp import sharpen
 import carry, crisp, ground, light
 from paint import WEAK, crown, ribs, round_off, settle
@@ -117,7 +117,7 @@ def go(name, pool, keep, nobody, bodies_only=False, strict=False):
         with turns.card(quick=True):
             for x in bodies: x['unseen'] = x['unseen'] if 'unseen' in x else figures.unseen(x, r, m)
     old = json.loads(took.read_text()) if took.exists() else {}; old.update(fresh); took.write_text(json.dumps(old)); total = sum(old.values()) if old else time.time() - t0      # what was kept from an earlier run took its time too
-    info = dict(frames=r['frames'], people=sum(x['kind'] == 'person' for x in bodies), things=sum(x['kind'] != 'person' for x in bodies), level=pool.card.label, card=pool.card.name, total=round(total)); mb = pack.write(ROOT / f'viewer/levels/{name}.js', name, TITLES.get(name, name), r['full'], r['K'], m['level'], M, bodies, info, gloss=gloss); say(f'{name} kész, {mb:.0f} MB, {len(bodies)} test')
+    info = dict(frames=r['frames'], people=sum(x['kind'] == 'person' for x in bodies), things=sum(x['kind'] != 'person' for x in bodies), level=pool.card.label, card=pool.card.name, total=round(total)); mb = pack.write(ROOT / f'viewer/levels/{name}.js', name, TITLES.get(name, name), *room.shown(r, m['level']), M, bodies, info, gloss=gloss); say(f'{name} kész, {mb:.0f} MB, {len(bodies)} test')
 
 if __name__ == '__main__':
     a = [x for x in sys.argv[1:] if not x.startswith('--')]; card = Card(); print(card.text().split(', becsült')[0] + f', becsült idő kb. {card.estimate4() / 60:.0f} perc', flush=True); pool = Pool(card)

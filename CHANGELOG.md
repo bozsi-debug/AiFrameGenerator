@@ -1,8 +1,12 @@
 # Changelog
 
-## Unreleased
+## 1.5.0
 
-- **Enter World.** Pause a film and walk around in the scene. The app remembers the shot that is playing, and at the press of a button (Ctrl+Alt+W) it rebuilds the place on your own graphics card: the room or the street, the people and the things in it, also the sides the film never showed. Walk with WASD, look around with the mouse, jump, run, and leave with Esc. It works with any window, indoors and in the open air. A scene takes about 8 to 18 minutes on an RTX 2080 SUPER, and the expected time is shown before the start. It needs an NVIDIA RTX card with 8 GB and a separate folder of about 20 GB, and is not shown without them. Off by default. [How it works](docs/enter-world.md).
+- **Two editions.** The normal one does what 1.4.3 did and is as small. The second one, `AIVideoFrameGeneration-EnterWorld-portable.zip`, adds Enter World. Both come from the same source.
+- **Enter World.** Choose a moment of a film and walk around in the scene. The program remembers the shot that is playing. At the press of a button (Ctrl+Alt+W), also while the film plays, it rebuilds the place on your own graphics card: the room or the street, the people and the things in it, also the sides the film never showed. Walk with WASD, look around with the mouse, jump, run, and leave with Esc. It works with any window, indoors and in the open air. A scene takes about 8 to 18 minutes on an RTX 2080 SUPER, and the expected time is shown before the start. It needs an NVIDIA RTX card with 8 GB, 16 GB of memory and 25 GB of disk space. Off by default. [How it works](docs/enter-world.md).
+  - The ten pictures before the chosen one and the ten after it are used too. They show what is behind people who move. When the camera turned, the scene is built from everything it saw, joined into one wide picture.
+  - The program downloads the builder's files (14 GB) itself, once and only when asked to. Every file is checked against its SHA-256, and a stopped download goes on where it was.
+  - Finished worlds stay in the program's folder and can be entered again at any time.
 
 ## 1.4.3
 

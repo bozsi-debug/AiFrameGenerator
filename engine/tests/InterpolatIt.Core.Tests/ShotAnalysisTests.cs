@@ -66,6 +66,43 @@ public sealed class ShotAnalysisTests
     }
 
     [Fact]
+    public void The_shot_around_a_moment_ends_at_the_next_cut()
+    {
+        var steps = Enumerable.Range(0, 90).Select(i => new ShotStep(i * .04, 2 + i % 3, .05)).ToList();
+        Assert.Equal((double.NegativeInfinity, double.PositiveInfinity), ShotAnalysis.ShotAround(steps, 1));
+        steps[20] = new ShotStep(20 * .04, 40, .9);
+        steps[60] = new ShotStep(60 * .04, 35, .8);
+        Assert.Equal((20 * .04, 60 * .04), ShotAnalysis.ShotAround(steps, 40 * .04));
+        Assert.Equal((60 * .04, double.PositiveInfinity), ShotAnalysis.ShotAround(steps, 80 * .04));
+    }
+
+    [Fact]
+    public void A_picture_with_the_players_controls_gives_way_to_its_neighbour()
+    {
+        var film = new PixelArea(0, 0, Width, Height);
+        var plain = Window(film, 0);
+        var paused = plain.ToArray();
+        for (int y = 78; y < 80; y++) for (int x = 0; x < Width; x++) for (int c = 0; c < 3; c++) paused[(y * Width + x) * 4 + c] = x < 90 ? (byte)5 : (byte)250;
+        int[] none = ShotAnalysis.LevelLines(plain, Width, film), bar = ShotAnalysis.LevelLines(paused, Width, film);
+        Assert.Empty(none);
+        Assert.Contains(bar, row => row is 78 or 79);
+        Assert.Equal(1, ShotAnalysis.WithoutControls([(0, none), (.4, none), (.8, bar), (1, bar)], 3));
+        Assert.Equal(3, ShotAnalysis.WithoutControls([(0, bar), (.4, bar), (.8, bar), (1, bar)], 3));      // a line of the film itself
+        Assert.Equal(1, ShotAnalysis.WithoutControls([(0, none), (1, none)], 1));
+        Assert.Equal(1, ShotAnalysis.WithoutControls([(0, none), (9, bar)], 1));                           // too far away to be the same moment
+    }
+
+    [Fact]
+    public void Black_borders_of_the_video_are_cut_off()
+    {
+        var picture = Window(new PixelArea(0, 0, Width, Height), 0);
+        for (int y = 0; y < Height; y++) for (int x = 0; x < Width; x++) if (x < 7 || x >= 150) for (int c = 0; c < 3; c++) picture[(y * Width + x) * 4 + c] = 3;
+        Assert.Equal(new PixelArea(9, 0, 139, Height), ShotAnalysis.WithoutBlackEdges(picture, Width, new PixelArea(0, 0, Width, Height)));
+        var dark = new byte[picture.Length];
+        Assert.True(ShotAnalysis.WithoutBlackEdges(dark, Width, new PixelArea(0, 0, Width, Height)).Width > Width / 2);
+    }
+
+    [Fact]
     public void Fast_movement_is_no_cut()
     {
         var steps = Enumerable.Range(0, 60).Select(i => new ShotStep(i * .04, i > 30 ? 22 + i % 4 : 2, .3)).ToList();
@@ -95,6 +132,7 @@ public sealed class ShotAnalysisTests
     [InlineData(5, 8, 5)]
     [InlineData(75, 23, 23)]
     [InlineData(24, 23, 23)]
+    [InlineData(9, 3, 3)]
     public void Pictures_are_spread_over_the_shot_and_the_last_stays(int count, int most, int expected)
     {
         var chosen = ShotAnalysis.Spread(count, most);

@@ -2,9 +2,25 @@
 
 AI frame generation for any window on Windows. Play a film in your browser, pick its window, and RIFE adds the in-between frames on your graphics card, up to 200 FPS. The browser keeps the sound, subtitles and controls. Everything runs locally.
 
-[**Download the latest release**](https://github.com/bozsi-debug/AiFrameGenerator/releases/latest) · [Quick start](#quick-start) · [Benchmark](docs/benchmarks.md) · [Build from source](#build-from-source) · [Results](docs/advanced-frame-generation.md) · [Support](#support) · [License](LICENSE)
+## Two editions
 
-> **New in 1.4.3:** less CPU work for the repeated pictures a browser delivers. Since 1.4.2 the window shows its own frames on a card too slow for frame generation, such as integrated graphics. Since 1.4.1 real **HDR video** keeps its blacks, highlights and wide colours: [how it was measured](docs/hdr-video.md).
+Both are free, and both do the same frame generation. The second one can also turn a moment of a film into a 3D place that you walk through.
+
+| | **Frame Generation** | **Frame Generation + Enter World** |
+|---|---|---|
+| Download | [`AIVideoFrameGeneration-portable.zip`](https://github.com/bozsi-debug/AiFrameGenerator/releases/latest) | [`AIVideoFrameGeneration-EnterWorld-portable.zip`](https://github.com/bozsi-debug/AiFrameGenerator/releases/latest) |
+| What it does | Smooth video up to your display's refresh rate, sharpening, HDR, crops | The same, and [Enter World](#enter-world): walk around in a film scene |
+| Who it is for | **Everybody who wants smooth video.** If in doubt, take this one. | People with a strong NVIDIA card and patience who want to step into a film |
+| Graphics card | Any DirectX 12 card. NVIDIA RTX is fastest. | NVIDIA RTX with 8 GB or more. Not for AMD, Intel or GTX cards. |
+| Memory | 8 GB | 16 GB, better 32 GB |
+| Disk | About 1 GB with TensorRT | About 25 GB: the program downloads 14 GB once, when you ask for it |
+| Waiting | None | 8 to 18 minutes per scene on an RTX 2080 SUPER |
+
+[**Download the latest release**](https://github.com/bozsi-debug/AiFrameGenerator/releases/latest) · [Two editions](#two-editions) · [Quick start](#quick-start) · [Enter World](#enter-world) · [Benchmark](docs/benchmarks.md) · [Build from source](#build-from-source) · [Results](docs/advanced-frame-generation.md) · [Support](#support) · [License](LICENSE)
+
+> **New in 1.5:** a second edition with **Enter World**. Choose a moment of a film and walk around in it in 3D. The normal edition stays as small and as fast as it was.
+>
+> **Since 1.4.3:** less CPU work for the repeated pictures a browser delivers. Since 1.4.2 the window shows its own frames on a card too slow for frame generation, such as integrated graphics. Since 1.4.1 real **HDR video** keeps its blacks, highlights and wide colours: [how it was measured](docs/hdr-video.md).
 >
 > **Since 1.4:** an optional **FPS readout** in a corner of the video shows the source's rate and the rate that reaches the screen, such as 24 → 200 FPS. And on 1080p displays and laptops the window no longer opens with its title bar above the screen.
 >
@@ -34,7 +50,7 @@ AI frame generation for any window on Windows. Play a film in your browser, pick
 
 ## Quick start
 
-1. Download `AIVideoFrameGeneration-portable.zip` from the [releases](https://github.com/bozsi-debug/AiFrameGenerator/releases/latest) and extract the whole file to a normal folder.
+1. Download one of the [two editions](#two-editions), for most people `AIVideoFrameGeneration-portable.zip`, from the [releases](https://github.com/bozsi-debug/AiFrameGenerator/releases/latest) and extract the whole file to a normal folder.
 2. Start a video in your browser.
 3. Double-click `AIVideoFrameGeneration.exe`. The program is not signed, so Windows may warn about an unknown publisher. Click **More info**, then **Run anyway**.
 4. Choose the browser window under **Source window** and click **Turn Frame Generation on**. **Ctrl+Alt+I** switches it on and off.
@@ -44,7 +60,23 @@ AI frame generation for any window on Windows. Play a film in your browser, pick
 
 The first time a model and picture size are used with TensorRT, the network is compiled for your card. This takes one to two minutes in the background, and the video keeps playing with DirectML meanwhile.
 
+## Enter World
+
+Only in the edition `AIVideoFrameGeneration-EnterWorld-portable.zip`.
+
+Play a film in any window: a browser, VLC, anything. At the moment you want to walk into, press **Ctrl+Alt+W**. The program takes that picture together with the ten before and the ten after it, and rebuilds the scene on your own graphics card: the room or the street, the people and the things in it, also the sides the film never showed. Then you walk in it with W A S D and the mouse.
+
+- **You need not pause the film.** The pictures around the moment show what is behind people who move, and what is beside the picture when the camera turns. Only what no picture shows is painted by a neural network, so it is a plausible place, not the real set.
+- **Finished worlds stay.** They are kept in the program's folder, and you can enter them again at any time.
+- **Everything is made on your PC.** Nothing is uploaded.
+- **What it costs.** A 14 GB download once, 25 GB on the disk, and 8 to 18 minutes per scene on an RTX 2080 SUPER, with the whole graphics card at work.
+- **What it cannot do.** Extreme close-ups give a plain, mostly invented room. Pictures that are half indoors and half outdoors are refused. Houses far away have ragged edges when you walk up to them.
+
+First use: open the **Enter World** section of the window, click **Download the files for Enter World**, and wait for the 14 GB. A stopped download goes on where it was. [How it works, what it is made of, and its limits](docs/enter-world.md).
+
 ## Requirements
+
+These are for frame generation. Enter World needs [more](#two-editions).
 
 | | |
 |---|---|
@@ -88,7 +120,9 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools/Build.ps1
 powershell -NoProfile -ExecutionPolicy Bypass -File tools/Package.ps1
 ```
 
-`engine/` contains the capture, inference and presentation engine, with unit tests in `engine/tests`. `src/` contains the launcher, which keeps the engine in a Windows job object so that it always ends with the window. `tools/` contains the build, packaging, test and model conversion scripts.
+One build gives both editions. `tools/Package.ps1` leaves the folder `runtime/FrameGeneration/world` out of the normal one, and the program shows Enter World only when that folder came with it.
+
+`engine/` contains the capture, inference and presentation engine, with unit tests in `engine/tests`. `src/` contains the launcher, which keeps the engine in a Windows job object so that it always ends with the window. `world/` contains the builder and the viewer of Enter World. `tools/` contains the build, packaging, test and model conversion scripts.
 
 ## How it was made
 

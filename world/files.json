@@ -1,0 +1,1025 @@
+{
+ "version": 1,
+ "part": 1900000000,
+ "made": 4119283720,
+ "files": [
+  {
+   "kind": "python",
+   "path": "python.tar.gz",
+   "size": 21172386,
+   "sha256": "ca22a9a9e64ecab6d0b5de7cdf8b679ccaa41e9def6aaa2b4aaa6bb23ec7aaba",
+   "sources": [
+    "https://github.com/astral-sh/python-build-standalone/releases/download/20250529/cpython-3.12.10%2B20250529-x86_64-pc-windows-msvc-install_only_stripped.tar.gz"
+   ]
+  },
+  {
+   "kind": "wheel",
+   "path": "accelerate-1.16.0-py3-none-any.whl",
+   "size": 389390,
+   "sha256": "180885b6d7b05a19dc2dd6f722c5ce930f615e81e9e5f79d3ca910ddb9e6859e",
+   "sources": [
+    "https://files.pythonhosted.org/packages/29/8e/d77aa769cf76472ede10e73e5c27ed22587ff12091fdd7408bc390f41af7/accelerate-1.16.0-py3-none-any.whl"
+   ]
+  },
+  {
+   "kind": "wheel",
+   "path": "addict-2.4.0-py3-none-any.whl",
+   "size": 3832,
+   "sha256": "249bb56bbfd3cdc2a004ea0ff4c2b6ddc84d53bc2194761636eb314d5cfa5dfc",
+   "sources": [
+    "https://files.pythonhosted.org/packages/6a/00/b08f23b7d7e1e14ce01419a467b583edbb93c6cdb8654e54a9cc579cd61f/addict-2.4.0-py3-none-any.whl"
+   ]
+  },
+  {
+   "kind": "wheel",
+   "path": "annotated_doc-0.0.7-py3-none-any.whl",
+   "size": 5286,
+   "sha256": "6bc31bbbec6dfaaedc1676dbc11dbda96fe22a2b5c400e9ebad113fec44a9dc6",
+   "sources": [
+    "https://files.pythonhosted.org/packages/5e/b1/9530d6bee606979d54501adcc767d958a38929827f11a524b0d93429d2ad/annotated_doc-0.0.7-py3-none-any.whl"
+   ]
+  },
+  {
+   "kind": "wheel",
+   "path": "annotated_types-0.8.0-py3-none-any.whl",
+   "size": 13427,
+   "sha256": "f072f4d804ea359e4eaf198b1af7a8b0943881a87f31bb764f8bf219bb9419e0",
+   "sources": [
+    "https://files.pythonhosted.org/packages/99/91/8acff4f5e50511b911bbccb72b8628a49c68ce14148cd9f6431094859a90/annotated_types-0.8.0-py3-none-any.whl"
+   ]
+  },
+  {
+   "kind": "wheel",
+   "path": "anyio-4.16.0-py3-none-any.whl",
+   "size": 134521,
+   "sha256": "c66ae634e0b8228396b801741beb3294326d4b6102f7bba4041c0dfb58c29026",
+   "sources": [
+    "https://files.pythonhosted.org/packages/a9/16/7757fb84c819accc7d7e9af5291b261e4abb8627ee040f99e7d35ef2457a/anyio-4.16.0-py3-none-any.whl"
+   ]
+  },
+  {
+   "kind": "wheel",
+   "path": "certifi-2026.11.20-py3-none-any.whl",
+   "size": 127913,
+   "sha256": "7422df25243767b9877031a2248cb14d09ddac9beee846f4cef3d5c9191d488f",
+   "sources": [
+    "https://files.pythonhosted.org/packages/6d/39/5eec3296860b94ac20bb8ed807725b88f6adfab3f343df592afd975f5f86/certifi-2026.11.20-py3-none-any.whl"
+   ]
+  },
+  {
+   "kind": "wheel",
+   "path": "charset_normalizer-3.5.3-cp312-cp312-win_amd64.whl",
+   "size": 214472,
+   "sha256": "40b2ba91f0851aa864994b3c7022e4d96d09026717e6a72e44410d6fb3a74a13",
+   "sources": [
+    "https://files.pythonhosted.org/packages/82/78/7913aa5816c1606298274f47caf208efdd4245a0da1e309a13e518cc007b/charset_normalizer-3.5.3-cp312-cp312-win_amd64.whl"
+   ]
+  },
+  {
+   "kind": "wheel",
+   "path": "click-8.5.1-py3-none-any.whl",
+   "size": 126163,
+   "sha256": "8bb5376d2006950386f8c6427613334a2acadc5f559cb80e638d00b4df957e37",
+   "sources": [
+    "https://files.pythonhosted.org/packages/31/7d/164b7ffc8624fe9efb4221bf9af485d5c1e41b9ae118045d2b6dc5457d8b/click-8.5.1-py3-none-any.whl"
+   ]
+  },
+  {
+   "kind": "wheel",
+   "path": "colorama-0.4.6-py2.py3-none-any.whl",
+   "size": 25335,
+   "sha256": "4f1d9991f5acc0ca119f9d443620b77f9d6b33703e51011c16baf57afb285fc6",
+   "sources": [
+    "https://files.pythonhosted.org/packages/d1/d6/3965ed04c63042e047cb6a3e6ed1a63a35087b6a609aa3a15ed8ac56c221/colorama-0.4.6-py2.py3-none-any.whl"
+   ]
+  },
+  {
+   "kind": "wheel",
+   "path": "dataclasses_json-0.6.7-py3-none-any.whl",
+   "size": 28686,
+   "sha256": "0dbf33f26c8d5305befd61b39d2b3414e8a407bedc2834dea9b8d642666fb40a",
+   "sources": [
+    "https://files.pythonhosted.org/packages/c3/be/d0d44e092656fe7a06b55e6103cbce807cdbdee17884a5367c68c9860853/dataclasses_json-0.6.7-py3-none-any.whl"
+   ]
+  },
+  {
+   "kind": "wheel",
+   "path": "deprecated-3.0.1-py3-none-any.whl",
+   "size": 22191,
+   "sha256": "eda314c115e8bc0fe52b90a6869e19240ac3cedb7449adfdba5981cf9ef693e1",
+   "sources": [
+    "https://files.pythonhosted.org/packages/82/f0/07de837adfa09d592747b82fd74316e88285d2d7057551f30e4b5ef81bd8/deprecated-3.0.1-py3-none-any.whl"
+   ]
+  },
+  {
+   "kind": "wheel",
+   "path": "diffusers-0.43.0-py3-none-any.whl",
+   "size": 6518637,
+   "sha256": "8afb8ff1b09d693854de0412d8bdc94fc9e6e6e4efefb2386c616f64a4dc9ac6",
+   "sources": [
+    "https://files.pythonhosted.org/packages/6f/11/c07b85f2de44a3b554531e8f6d227082faf4cbd2715b0d35fbe64ae202be/diffusers-0.43.0-py3-none-any.whl"
+   ]
+  },
+  {
+   "kind": "wheel",
+   "path": "einops-0.8.2-py3-none-any.whl",
+   "size": 65638,
+   "sha256": "54058201ac7087911181bfec4af6091bb59380360f069276601256a76af08193",
+   "sources": [
+    "https://files.pythonhosted.org/packages/2a/09/f8d8f8f31e4483c10a906437b4ce31bdf3d6d417b73fe33f1a8b59e34228/einops-0.8.2-py3-none-any.whl"
+   ]
+  },
+  {
+   "kind": "wheel",
+   "path": "fast_simplification-0.2.0-cp312-cp312-win_amd64.whl",
+   "size": 343492,
+   "sha256": "ce22a6f015707eb1d6d431c4896a18eb15c5f3cbaf32533d90371ea1b06875ad",
+   "sources": [
+    "https://files.pythonhosted.org/packages/24/94/7f74a1e687e3560163200d071036816712d2d6ab8a083b5f22af84f23012/fast_simplification-0.2.0-cp312-cp312-win_amd64.whl"
+   ]
+  },
+  {
+   "kind": "wheel",
+   "path": "filelock-4.6.1-py3-none-any.whl",
+   "size": 250431,
+   "sha256": "0f1ee9110f1af1516e3261b747b6b0e37329f441130399837c305e1d1344a091",
+   "sources": [
+    "https://files.pythonhosted.org/packages/27/2d/cbdad25dc8ade52160e1fae87031eec54e819efe1e8d2ea59e7c48428c22/filelock-4.6.1-py3-none-any.whl"
+   ]
+  },
+  {
+   "kind": "wheel",
+   "path": "fsspec-2026.9.0-py3-none-any.whl",
+   "size": 221738,
+   "sha256": "8dd6e646e99ea382bd85f97a45e6b526a442d79423a7dc673f1e2756d05fcb5f",
+   "sources": [
+    "https://files.pythonhosted.org/packages/6c/c0/a98505f18594f1bce828bb159cec0fcf9860562f1a2c85913409fc8f3d9e/fsspec-2026.9.0-py3-none-any.whl"
+   ]
+  },
+  {
+   "kind": "wheel",
+   "path": "gguf-0.19.0-py3-none-any.whl",
+   "size": 118475,
+   "sha256": "70bcd10edfe697fb2dad6e40af2234b9d8ece9a41a99761405121ebda1c3c1cd",
+   "sources": [
+    "https://files.pythonhosted.org/packages/b3/bb/d71d6da82763528c2c2ed6b59a9d6142c6595545a4c448e2085d155e88c2/gguf-0.19.0-py3-none-any.whl"
+   ]
+  },
+  {
+   "kind": "wheel",
+   "path": "h11-0.16.0-py3-none-any.whl",
+   "size": 37515,
+   "sha256": "63cf8bbe7522de3bf65932fda1d9c2772064ffb3dae62d55932da54b31cb6c86",
+   "sources": [
+    "https://files.pythonhosted.org/packages/04/4b/29cac41a4d98d144bf5f6d33995617b185d14b22401f75ca86f384e87ff1/h11-0.16.0-py3-none-any.whl"
+   ]
+  },
+  {
+   "kind": "wheel",
+   "path": "hf_xet-1.8.2-cp38-abi3-win_amd64.whl",
+   "size": 4147924,
+   "sha256": "314b8ad7f03acfa754cbe42f4e3776da9b5f5e53ee833a5de529ed098cceaaa2",
+   "sources": [
+    "https://files.pythonhosted.org/packages/1c/6a/4339ce338aac94277456b0e9fd6dde4c5673fce39980c23c62847777b704/hf_xet-1.8.2-cp38-abi3-win_amd64.whl"
+   ]
+  },
+  {
+   "kind": "wheel",
+   "path": "httpcore2-2.18.1-py3-none-any.whl",
+   "size": 87299,
+   "sha256": "7efa2a2bb6ee1c499859276252e65083b7ac434f9781a96c9a6d7178b9eec252",
+   "sources": [
+    "https://files.pythonhosted.org/packages/3a/99/f09b0debe5548a1c72bda118309d664b281d463670d7afc54094e21784ab/httpcore2-2.18.1-py3-none-any.whl"
+   ]
+  },
+  {
+   "kind": "wheel",
+   "path": "httpcore-1.0.9-py3-none-any.whl",
+   "size": 78784,
+   "sha256": "2d400746a40668fc9dec9810239072b40b4484b640a8c38fd654a024c7a1bf55",
+   "sources": [
+    "https://files.pythonhosted.org/packages/7e/f5/f66802a942d491edb555dd61e3a9961140fd64c90bce1eafd741609d334d/httpcore-1.0.9-py3-none-any.whl"
+   ]
+  },
+  {
+   "kind": "wheel",
+   "path": "httpx2-2.18.1-py3-none-any.whl",
+   "size": 99428,
+   "sha256": "72412b3d2491b60287ed0d261b197e3b1b884212a2054925cc486a8f3d878372",
+   "sources": [
+    "https://files.pythonhosted.org/packages/ec/bc/be583006efe6a5bd50d64d3bbbea90d2bd42a5541868eda4d13359e17d18/httpx2-2.18.1-py3-none-any.whl"
+   ]
+  },
+  {
+   "kind": "wheel",
+   "path": "httpx-0.29.0-py3-none-any.whl",
+   "size": 73532,
+   "sha256": "6734dcf742ced6e8018e45d3f9f7728975b6b3e1085a24f3e2c056069d858bd1",
+   "sources": [
+    "https://files.pythonhosted.org/packages/82/c6/dddba524648da23345e446e6413530474e19e44122dba752d34ae7c4ae57/httpx-0.29.0-py3-none-any.whl"
+   ]
+  },
+  {
+   "kind": "wheel",
+   "path": "huggingface_hub-1.33.0-py3-none-any.whl",
+   "size": 846435,
+   "sha256": "04e434b06e100eddbce9a6e817d72693a7884b10a79bd67ab48080d5c07eb899",
+   "sources": [
+    "https://files.pythonhosted.org/packages/fc/16/963096d224b80909432dc16561a615fd33d2d13beef3ce4c63fa25e40867/huggingface_hub-1.33.0-py3-none-any.whl"
+   ]
+  },
+  {
+   "kind": "wheel",
+   "path": "idna-3.22-py3-none-any.whl",
+   "size": 70668,
+   "sha256": "31a31af1332d71003834bba75d6ace36b5c68932a27e803d745d3fb0e78988e4",
+   "sources": [
+    "https://files.pythonhosted.org/packages/30/a7/caf58945e4b58d65a2e1600a58874c054186ed409c4ea39de423a0862dcb/idna-3.22-py3-none-any.whl"
+   ]
+  },
+  {
+   "kind": "wheel",
+   "path": "imageio-2.39.0-py3-none-any.whl",
+   "size": 328883,
+   "sha256": "e8590eccf59aea1e4667dbf83e700a037e38b8377daf2e7c88cca43c18b49267",
+   "sources": [
+    "https://files.pythonhosted.org/packages/fd/43/a8e50e1599d43ca2486b5f5279cf6c2c7ac276a37c629bdda094627c46ff/imageio-2.39.0-py3-none-any.whl"
+   ]
+  },
+  {
+   "kind": "wheel",
+   "path": "importlib_metadata-10.2.0-py3-none-any.whl",
+   "size": 34109,
+   "sha256": "c7a4bf1c7479601f6b8e437cfc14f4f77028ba62a8f34ae95cd93d9774dfba51",
+   "sources": [
+    "https://files.pythonhosted.org/packages/7f/61/0c0fae37eb561d8fddb788cbae0f227051628d70d67498a8a116c1f547d7/importlib_metadata-10.2.0-py3-none-any.whl"
+   ]
+  },
+  {
+   "kind": "wheel",
+   "path": "jaxtyping-0.3.11-py3-none-any.whl",
+   "size": 56593,
+   "sha256": "8a4bedc4e3f963fa82df41bd13c7ebc2bad925601eb48614c65798f21329d4e3",
+   "sources": [
+    "https://files.pythonhosted.org/packages/8b/38/c66bbdc5047f4776c2bd3e47e5295a350e3fa44d5b8942105e71c2a876a0/jaxtyping-0.3.11-py3-none-any.whl"
+   ]
+  },
+  {
+   "kind": "wheel",
+   "path": "jinja2-3.1.6-py3-none-any.whl",
+   "size": 134899,
+   "sha256": "85ece4451f492d0c13c5dd7c13a64681a86afae63a5f347908daf103ce6d2f67",
+   "sources": [
+    "https://files.pythonhosted.org/packages/62/a1/3d680cbfd5f4b8f15abc1d571870c5fc3e594bb582bc3b64ea099db13e56/jinja2-3.1.6-py3-none-any.whl"
+   ]
+  },
+  {
+   "kind": "wheel",
+   "path": "lazy_importer-0.1.0-py3-none-any.whl",
+   "size": 12580,
+   "sha256": "bd93fab7bef18e842eea02b839410954d37889140dc64ca4d9680aec6880c739",
+   "sources": [
+    "https://files.pythonhosted.org/packages/0a/28/7ded071d0975dcc6d5d106ffbf7b3ca420f7caa3b8a235fa604b6e37032a/lazy_importer-0.1.0-py3-none-any.whl"
+   ]
+  },
+  {
+   "kind": "wheel",
+   "path": "lazy_loader-0.6-py3-none-any.whl",
+   "size": 8791,
+   "sha256": "77253be3391b06124a0e16105bd663b6c54470af1a9ca8e1cf026f38d58ed056",
+   "sources": [
+    "https://files.pythonhosted.org/packages/23/93/4e45e37f26c820216704b36b8e67cc55c490a7abd287a78a26a2c0e21386/lazy_loader-0.6-py3-none-any.whl"
+   ]
+  },
+  {
+   "kind": "wheel",
+   "path": "markdown_it_py-4.4.0-py3-none-any.whl",
+   "size": 100181,
+   "sha256": "54aabf22be5c222fb6267aa11bed4c616658c7cee1ba0dc9bd87a1e3258395ad",
+   "sources": [
+    "https://files.pythonhosted.org/packages/18/9e/fe8e0e95757f448e97099819bdfcd0efeea28b85abb4944c13fa9165fe16/markdown_it_py-4.4.0-py3-none-any.whl"
+   ]
+  },
+  {
+   "kind": "wheel",
+   "path": "markupsafe-3.0.3-cp312-cp312-win_amd64.whl",
+   "size": 15105,
+   "sha256": "26a5784ded40c9e318cfc2bdb30fe164bdb8665ded9cd64d500a34fb42067b1c",
+   "sources": [
+    "https://files.pythonhosted.org/packages/aa/5b/bec5aa9bbbb2c946ca2733ef9c4ca91c91b6a24580193e891b5f7dbe8e1e/markupsafe-3.0.3-cp312-cp312-win_amd64.whl"
+   ]
+  },
+  {
+   "kind": "wheel",
+   "path": "marshmallow-3.26.2-py3-none-any.whl",
+   "size": 50964,
+   "sha256": "013fa8a3c4c276c24d26d84ce934dc964e2aa794345a0f8c7e5a7191482c8a73",
+   "sources": [
+    "https://files.pythonhosted.org/packages/be/2f/5108cb3ee4ba6501748c4908b908e55f42a5b66245b4cfe0c99326e1ef6e/marshmallow-3.26.2-py3-none-any.whl"
+   ]
+  },
+  {
+   "kind": "wheel",
+   "path": "mdurl-0.1.2-py3-none-any.whl",
+   "size": 9979,
+   "sha256": "84008a41e51615a49fc9966191ff91509e3c40b939176e643fd50a5c2196b8f8",
+   "sources": [
+    "https://files.pythonhosted.org/packages/b3/38/89ba8ad64ae25be8de66a6d463314cf1eb366222074cfda9ee839c56a4b4/mdurl-0.1.2-py3-none-any.whl"
+   ]
+  },
+  {
+   "kind": "wheel",
+   "path": "mpmath-1.3.0-py3-none-any.whl",
+   "size": 536198,
+   "sha256": "a0b2b9fe80bbcd81a6647ff13108738cfb482d481d826cc0e02f5b35e5c88d2c",
+   "sources": [
+    "https://files.pythonhosted.org/packages/43/e3/7d92a15f894aa0c9c4b49b8ee9ac9850d6e63b03c9c32c0367a13ae62209/mpmath-1.3.0-py3-none-any.whl"
+   ]
+  },
+  {
+   "kind": "wheel",
+   "path": "mypy_extensions-1.2.0-py3-none-any.whl",
+   "size": 5114,
+   "sha256": "993e7a20aa5671eb41a7132cf555af30062da99729601601b9a8382b11cae768",
+   "sources": [
+    "https://files.pythonhosted.org/packages/b5/99/7b1adac7e97ce7bbda34792dc6e9b2f5cc5cffd1875883f78a818b2a2687/mypy_extensions-1.2.0-py3-none-any.whl"
+   ]
+  },
+  {
+   "kind": "wheel",
+   "path": "networkx-3.7-py3-none-any.whl",
+   "size": 2142205,
+   "sha256": "e3fd2c13a7814cee3746340d8d7f8598a67f16a58bf47fb7f8793fab6efca1b0",
+   "sources": [
+    "https://files.pythonhosted.org/packages/7e/cd/fe58041e9011f307c490e3e17dd48cc516448f7c698a3f2d9d9d65d7e6a8/networkx-3.7-py3-none-any.whl"
+   ]
+  },
+  {
+   "kind": "wheel",
+   "path": "numpy-2.5.5-cp312-cp312-win_amd64.whl",
+   "size": 12580189,
+   "sha256": "919eb420662b0b4ba34889df503f3d5329775b0c1d5f7e5f5af4fba8315b1e30",
+   "sources": [
+    "https://files.pythonhosted.org/packages/d1/71/b1ce51834c21020d189332979d38ba7350eb6cd7ca8c8ec424a663b0ca6f/numpy-2.5.5-cp312-cp312-win_amd64.whl"
+   ]
+  },
+  {
+   "kind": "wheel",
+   "path": "omegaconf-2.4.0-py3-none-any.whl",
+   "size": 254152,
+   "sha256": "f141a664c777582405e3cc6e0545ecc79429e79f844995b1a6e71c35946a025c",
+   "sources": [
+    "https://files.pythonhosted.org/packages/4f/bd/0d9f8247b0819385213d09564eda5c52d3673313c2414d51f72883ec24cd/omegaconf-2.4.0-py3-none-any.whl"
+   ]
+  },
+  {
+   "kind": "wheel",
+   "path": "opencv_python_headless-4.11.0.86-cp37-abi3-win_amd64.whl",
+   "size": 39402386,
+   "sha256": "6c304df9caa7a6a5710b91709dd4786bf20a74d57672b3c31f7033cc638174ca",
+   "sources": [
+    "https://files.pythonhosted.org/packages/86/8a/69176a64335aed183529207ba8bc3d329c2999d852b4f3818027203f50e6/opencv_python_headless-4.11.0.86-cp37-abi3-win_amd64.whl"
+   ]
+  },
+  {
+   "kind": "wheel",
+   "path": "packaging-26.4-py3-none-any.whl",
+   "size": 140049,
+   "sha256": "81383611a09c1bc0b08b76e0fd5829d7c6824c65b27a6aee339da133f4233ea2",
+   "sources": [
+    "https://files.pythonhosted.org/packages/ba/7b/5504f91c9c2733f693d7759e50ede5d27119d4da7e5836c46d3b5ff81d56/packaging-26.4-py3-none-any.whl"
+   ]
+  },
+  {
+   "kind": "wheel",
+   "path": "peft-0.22.0-py3-none-any.whl",
+   "size": 886740,
+   "sha256": "397f09710e3e1b6ad730211468839aa271732b51a50e99d4f44f2a6e8d9a9f0b",
+   "sources": [
+    "https://files.pythonhosted.org/packages/60/f2/107e752b64f5636ff92aed4010bad2448d9dd15d9fcf6c1c01b1075dfd76/peft-0.22.0-py3-none-any.whl"
+   ]
+  },
+  {
+   "kind": "wheel",
+   "path": "pillow-13.0.0-cp312-cp312-win_amd64.whl",
+   "size": 7272166,
+   "sha256": "ff3fe9eb621fbb9db4c4be33ab946f6bac5f98ab50ca8d3260503653656c961b",
+   "sources": [
+    "https://files.pythonhosted.org/packages/ff/cd/73a79ecdc822076002eb24b5e1e4a530b0bb5310fcb6d239abbec877110b/pillow-13.0.0-cp312-cp312-win_amd64.whl"
+   ]
+  },
+  {
+   "kind": "wheel",
+   "path": "psutil-7.2.2-cp37-abi3-win_amd64.whl",
+   "size": 137737,
+   "sha256": "eb7e81434c8d223ec4a219b5fc1c47d0417b12be7ea866e24fb5ad6e84b3d988",
+   "sources": [
+    "https://files.pythonhosted.org/packages/b4/90/e2159492b5426be0c1fef7acba807a03511f97c5f86b3caeda6ad92351a7/psutil-7.2.2-cp37-abi3-win_amd64.whl"
+   ]
+  },
+  {
+   "kind": "wheel",
+   "path": "pydantic-2.14.4-py3-none-any.whl",
+   "size": 494865,
+   "sha256": "653a2ad9f6d8858529c77c72717d0ea991d6c6837fe683246b2f4b2bbfc3fadc",
+   "sources": [
+    "https://files.pythonhosted.org/packages/8a/8c/824a686c4ba815ddb0722f9e66272088bccd4e1ae1d2f7015375e4a4fc7f/pydantic-2.14.4-py3-none-any.whl"
+   ]
+  },
+  {
+   "kind": "wheel",
+   "path": "pydantic_core-2.50.5-cp312-cp312-win_amd64.whl",
+   "size": 2269672,
+   "sha256": "baa107902f8e38011a5f79836d905eb6bfaac1d4b0bd09fc86509b711d0b09c8",
+   "sources": [
+    "https://files.pythonhosted.org/packages/65/9d/666343e8bf3c1540f82e3a7bd1d3a844746e6827889c9b0a68561795e933/pydantic_core-2.50.5-cp312-cp312-win_amd64.whl"
+   ]
+  },
+  {
+   "kind": "wheel",
+   "path": "pyflakes-4.1.0-py2.py3-none-any.whl",
+   "size": 66258,
+   "sha256": "b2e05e6bac8e49b67be2a6ffa63422c60f7193fc72e8180255907b41ec997dc1",
+   "sources": [
+    "https://files.pythonhosted.org/packages/fd/52/98c9a0e4718abe887121279457bc7140115df22d714b7183880eb61e359f/pyflakes-4.1.0-py2.py3-none-any.whl"
+   ]
+  },
+  {
+   "kind": "wheel",
+   "path": "pygltflib-1.16.5-py3-none-any.whl",
+   "size": 27557,
+   "sha256": "41d3349c59dcf1586faeaee29c967be07ac2bf7cecdb8ae2b527da1f25afdaac",
+   "sources": [
+    "https://files.pythonhosted.org/packages/91/d6/7eb8a0e4eb30add2b76c957a41107a5f2ba26472d656e2733728bec0476b/pygltflib-1.16.5-py3-none-any.whl"
+   ]
+  },
+  {
+   "kind": "wheel",
+   "path": "pygments-2.21.0-py3-none-any.whl",
+   "size": 1250147,
+   "sha256": "2363c69b61c4a97c838da3b130dcd6468f4848992b21a82f2a63ec34377137d9",
+   "sources": [
+    "https://files.pythonhosted.org/packages/71/46/17f022dd3e953bf20a04a028a21ec746d942f8d2af30fa0f124fa0e6a684/pygments-2.21.0-py3-none-any.whl"
+   ]
+  },
+  {
+   "kind": "wheel",
+   "path": "pyyaml-6.0.5-cp312-cp312-win_amd64.whl",
+   "size": 154977,
+   "sha256": "f570b8a68c24563f835c398a63114daabc93edac6d96500018bf944ebe6b3e17",
+   "sources": [
+    "https://files.pythonhosted.org/packages/53/e8/1f393fa258c0f26d284e8d511b928106754871d2b62a1bb3365aaf220540/pyyaml-6.0.5-cp312-cp312-win_amd64.whl"
+   ]
+  },
+  {
+   "kind": "wheel",
+   "path": "regex-2026.12.19-cp312-cp312-win_amd64.whl",
+   "size": 285556,
+   "sha256": "8c4933dc5f379102be00782062219e1a4529577facc34b232f621d7a1536813f",
+   "sources": [
+    "https://files.pythonhosted.org/packages/e4/fb/deaa8af3fee0571ea48060cfc0fffd9a081576ddc1f6acb06395fe768d43/regex-2026.12.19-cp312-cp312-win_amd64.whl"
+   ]
+  },
+  {
+   "kind": "wheel",
+   "path": "requests-2.34.2-py3-none-any.whl",
+   "size": 73075,
+   "sha256": "2a0d60c172f83ac6ab31e4554906c0f3b3588d37b5cb939b1c061f4907e278e0",
+   "sources": [
+    "https://files.pythonhosted.org/packages/a0/f4/c67b0b3f1b9245e8d266f0f112c500d50e5b4e83cb6f3b71b6528104182a/requests-2.34.2-py3-none-any.whl"
+   ]
+  },
+  {
+   "kind": "wheel",
+   "path": "rich-15.0.0-py3-none-any.whl",
+   "size": 310654,
+   "sha256": "33bd4ef74232fb73fe9279a257718407f169c09b78a87ad3d296f548e27de0bb",
+   "sources": [
+    "https://files.pythonhosted.org/packages/82/3b/64d4899d73f91ba49a8c18a8ff3f0ea8f1c1d75481760df8c68ef5235bf5/rich-15.0.0-py3-none-any.whl"
+   ]
+  },
+  {
+   "kind": "wheel",
+   "path": "safetensors-0.8.0-cp310-abi3-win_amd64.whl",
+   "size": 355540,
+   "sha256": "096ec1a98435df7beb08853bb5aa9081a84f23d0adc67ed1a0a10550f608373f",
+   "sources": [
+    "https://files.pythonhosted.org/packages/1b/6d/3fba214c1e5e0f69991677ec3bc17023f0421776975e1de0c682dca475e2/safetensors-0.8.0-cp310-abi3-win_amd64.whl"
+   ]
+  },
+  {
+   "kind": "wheel",
+   "path": "scikit_image-0.26.0-cp312-cp312-win_amd64.whl",
+   "size": 11911059,
+   "sha256": "abed017474593cd3056ae0fe948d07d0747b27a085e92df5474f4955dd65aec0",
+   "sources": [
+    "https://files.pythonhosted.org/packages/23/4d/a3cc1e96f080e253dad2251bfae7587cf2b7912bcd76fd43fd366ff35a87/scikit_image-0.26.0-cp312-cp312-win_amd64.whl"
+   ]
+  },
+  {
+   "kind": "wheel",
+   "path": "scipy-1.17.1-cp312-cp312-win_amd64.whl",
+   "size": 36549682,
+   "sha256": "41b71f4a3a4cab9d366cd9065b288efc4d4f3c0b37a91a8e0947fb5bd7f31d87",
+   "sources": [
+    "https://files.pythonhosted.org/packages/a2/84/dc08d77fbf3d87d3ee27f6a0c6dcce1de5829a64f2eae85a0ecc1f0daa73/scipy-1.17.1-cp312-cp312-win_amd64.whl"
+   ]
+  },
+  {
+   "kind": "wheel",
+   "path": "setuptools-78.1.0-py3-none-any.whl",
+   "size": 1256108,
+   "sha256": "3e386e96793c8702ae83d17b853fb93d3e09ef82ec62722e61da5cd22376dcd8",
+   "sources": [
+    "https://files.pythonhosted.org/packages/54/21/f43f0a1fa8b06b32812e0975981f4677d28e0f3271601dc88ac5a5b83220/setuptools-78.1.0-py3-none-any.whl"
+   ]
+  },
+  {
+   "kind": "wheel",
+   "path": "shellingham-1.5.4-py2.py3-none-any.whl",
+   "size": 9755,
+   "sha256": "7ecfff8f2fd72616f7481040475a65b2bf8af90a56c89140852d1120324e8686",
+   "sources": [
+    "https://files.pythonhosted.org/packages/e0/f9/0595336914c5619e5f28a1fb793285925a8cd4b432c9da0a987836c7f822/shellingham-1.5.4-py2.py3-none-any.whl"
+   ]
+  },
+  {
+   "kind": "wheel",
+   "path": "sympy-1.14.0-py3-none-any.whl",
+   "size": 6299353,
+   "sha256": "e091cc3e99d2141a0ba2847328f5479b05d94a6635cb96148ccb3f34671bd8f5",
+   "sources": [
+    "https://files.pythonhosted.org/packages/a2/09/77d55d46fd61b4a135c444fc97158ef34a095e5681d0a6c10b75bf356191/sympy-1.14.0-py3-none-any.whl"
+   ]
+  },
+  {
+   "kind": "wheel",
+   "path": "tifffile-2026.12.12-py3-none-any.whl",
+   "size": 283049,
+   "sha256": "3330e1fcafb4ac7f00f0519195fde10943bd2f35615b6ef3985a79e6ddbb5fb2",
+   "sources": [
+    "https://files.pythonhosted.org/packages/38/c5/fbf5566b31a24cda6c28bf8c9f6daf27f55db9d3b8dfb1877ad06df58861/tifffile-2026.12.12-py3-none-any.whl"
+   ]
+  },
+  {
+   "kind": "wheel",
+   "path": "tokenizers-0.22.2-cp39-abi3-win_amd64.whl",
+   "size": 2747786,
+   "sha256": "c9ea31edff2968b44a88f97d784c2f16dc0729b8b143ed004699ebca91f05c48",
+   "sources": [
+    "https://files.pythonhosted.org/packages/65/71/0670843133a43d43070abeb1949abfdef12a86d490bea9cd9e18e37c5ff7/tokenizers-0.22.2-cp39-abi3-win_amd64.whl"
+   ]
+  },
+  {
+   "kind": "wheel",
+   "path": "torch-2.11.0+cu128-cp312-cp312-win_amd64.whl",
+   "size": 2753189216,
+   "sha256": "7c78215c3af4f62e63f2b2e360f1722fc719b0853c7ac22666483d9810613a4c",
+   "sources": [
+    "https://download-r2.pytorch.org/whl/cu128/torch-2.11.0%2Bcu128-cp312-cp312-win_amd64.whl"
+   ]
+  },
+  {
+   "kind": "wheel",
+   "path": "torchvision-0.26.0+cu128-cp312-cp312-win_amd64.whl",
+   "size": 9585013,
+   "sha256": "8c0d1c4fbb2c9a4d5d41d0aaa87da20e525bcb2a154ce405725b0be59456804b",
+   "sources": [
+    "https://download-r2.pytorch.org/whl/cu128/torchvision-0.26.0%2Bcu128-cp312-cp312-win_amd64.whl"
+   ]
+  },
+  {
+   "kind": "wheel",
+   "path": "tqdm-4.70.2-py3-none-any.whl",
+   "size": 80326,
+   "sha256": "5420da0446299e28e4ffacbf567e78f76c304202c830ce2d8333284137ec592e",
+   "sources": [
+    "https://files.pythonhosted.org/packages/62/3b/1be88874b4a3ba59026e1eb28bf3a1e9b56641162e86cbfd38baeb3282d9/tqdm-4.70.2-py3-none-any.whl"
+   ]
+  },
+  {
+   "kind": "wheel",
+   "path": "transformers-5.2.0-py3-none-any.whl",
+   "size": 10403304,
+   "sha256": "9ecaf243dc45bee11a7d93f8caf03746accc0cb069181bbf4ad8566c53e854b4",
+   "sources": [
+    "https://files.pythonhosted.org/packages/4e/93/79754b0ca486e556c2b95d4f5afc66aaf4b260694f3d6e1b51da2d036691/transformers-5.2.0-py3-none-any.whl"
+   ]
+  },
+  {
+   "kind": "wheel",
+   "path": "trimesh-5.2.5-py3-none-any.whl",
+   "size": 758714,
+   "sha256": "4e0bc8cfa393a2367d3a08a442f9f41e2de36537cb9f258ce7d7cba2d523f503",
+   "sources": [
+    "https://files.pythonhosted.org/packages/ba/d3/d63f4c5f659f873ae726cfb98638f85264ab1c6f54c45e984dc5172e1129/trimesh-5.2.5-py3-none-any.whl"
+   ]
+  },
+  {
+   "kind": "wheel",
+   "path": "truststore-0.10.5-py3-none-any.whl",
+   "size": 19017,
+   "sha256": "9aaaedaefaf06d8b206278cf8b5012bc897f485a874503501e12d776df78951c",
+   "sources": [
+    "https://files.pythonhosted.org/packages/51/e9/3a7820be2bb0fe53b6bc9c3be26d3d1158004e4c3ab953aa6840b955b1e9/truststore-0.10.5-py3-none-any.whl"
+   ]
+  },
+  {
+   "kind": "wheel",
+   "path": "typeguard-4.7.0-py3-none-any.whl",
+   "size": 38022,
+   "sha256": "18464521f97ed12123218be0feaa0ede5ec4e55c09ee30ebe3ada7b2266d5674",
+   "sources": [
+    "https://files.pythonhosted.org/packages/d3/1e/c766744774d5cdf7733f183b52941ca80e201e9f523900aceb00d832bdb1/typeguard-4.7.0-py3-none-any.whl"
+   ]
+  },
+  {
+   "kind": "wheel",
+   "path": "typer_slim-0.24.0-py3-none-any.whl",
+   "size": 3394,
+   "sha256": "d5d7ee1ee2834d5020c7c616ed5e0d0f29b9a4b1dd283bdebae198ec09778d0e",
+   "sources": [
+    "https://files.pythonhosted.org/packages/a7/24/5480c20380dfd18cf33d14784096dca45a24eae6102e91d49a718d3b6855/typer_slim-0.24.0-py3-none-any.whl"
+   ]
+  },
+  {
+   "kind": "wheel",
+   "path": "typer-0.29.5-py3-none-any.whl",
+   "size": 124255,
+   "sha256": "4faa8363dddaf3637e17aa3c172ae6d8e036da07cf8956d405e9acaff78d737b",
+   "sources": [
+    "https://files.pythonhosted.org/packages/0b/83/931bcfca2b987c78713060d24dcd017f39584588d0a6e0caafff037a4089/typer-0.29.5-py3-none-any.whl"
+   ]
+  },
+  {
+   "kind": "wheel",
+   "path": "typing_inspect-0.9.0-py3-none-any.whl",
+   "size": 8827,
+   "sha256": "9ee6fc59062311ef8547596ab6b955e1b8aa46242d854bfc78f4f6b0eff35f9f",
+   "sources": [
+    "https://files.pythonhosted.org/packages/65/f3/107a22063bf27bdccf2024833d3445f4eea42b2e598abfbd46f6a63b6cb0/typing_inspect-0.9.0-py3-none-any.whl"
+   ]
+  },
+  {
+   "kind": "wheel",
+   "path": "typing_inspection-0.4.5-py3-none-any.whl",
+   "size": 14874,
+   "sha256": "bc210535442b39e1bf2805e0c7a17dfd6a4ace760c84c7f7d16245d23a6b1c39",
+   "sources": [
+    "https://files.pythonhosted.org/packages/de/0c/ea2544850a7c135e15033a5c7a8e7211136184b7ae63e2239d557c2b3019/typing_inspection-0.4.5-py3-none-any.whl"
+   ]
+  },
+  {
+   "kind": "wheel",
+   "path": "typing_extensions-4.16.0-py3-none-any.whl",
+   "size": 45571,
+   "sha256": "481caa481374e813c1b176ada14e97f1f67a4539ce9cfeb3f350d78d6370c2e8",
+   "sources": [
+    "https://files.pythonhosted.org/packages/49/d3/b8441a820a491ddfc024b0b0cf0393375b75ea13866d9c66727e54c2fc80/typing_extensions-4.16.0-py3-none-any.whl"
+   ]
+  },
+  {
+   "kind": "wheel",
+   "path": "urllib3-2.8.1-py3-none-any.whl",
+   "size": 137362,
+   "sha256": "12e17a1ecf5a4b92c85b50e43c624b039033bf0ffadb98f77cd8e53fa57b0435",
+   "sources": [
+    "https://files.pythonhosted.org/packages/2a/6c/4df62db7d535c9b55abf7dfc92f86f15234eb82f7f45ce9ffc2be9f70743/urllib3-2.8.1-py3-none-any.whl"
+   ]
+  },
+  {
+   "kind": "wheel",
+   "path": "wadler_lindig-0.1.8-py3-none-any.whl",
+   "size": 20840,
+   "sha256": "8671e8c98449ae3f4e4ba720eccd63a502b3983042f8d112b49a9c6be49e8d92",
+   "sources": [
+    "https://files.pythonhosted.org/packages/00/0b/b170089cd44848f25dbc9efda08e5aa4a8402d9a13f0d4d0f3d7808be539/wadler_lindig-0.1.8-py3-none-any.whl"
+   ]
+  },
+  {
+   "kind": "wheel",
+   "path": "wrapt-2.5.2-cp312-cp312-win_amd64.whl",
+   "size": 106220,
+   "sha256": "36021ef761856bdbc10d5f3da9a95af93ef60d6acf9c72c8f849937ba2b902aa",
+   "sources": [
+    "https://files.pythonhosted.org/packages/7d/0a/ab645f8b4c594cac2db49bbc805bff97a9d3f2944061b865f67e0351b6c8/wrapt-2.5.2-cp312-cp312-win_amd64.whl"
+   ]
+  },
+  {
+   "kind": "wheel",
+   "path": "xatlas-0.0.11-cp312-cp312-win_amd64.whl",
+   "size": 207923,
+   "sha256": "5f3cb843ac313af7cd81c72d4e3c16554d00108b9b8b28973e7eb87f0f30d54c",
+   "sources": [
+    "https://files.pythonhosted.org/packages/a4/a5/5a73459ff4e2d3618d8b6cabc28d6f2369e3bf772cf2c68b26e126295dff/xatlas-0.0.11-cp312-cp312-win_amd64.whl"
+   ]
+  },
+  {
+   "kind": "wheel",
+   "path": "zipp-4.1.2-py3-none-any.whl",
+   "size": 10581,
+   "sha256": "b30cb6cd253122169c47de245ca24a86bac2a5d3802ba15bf7ba6414eb9e144d",
+   "sources": [
+    "https://files.pythonhosted.org/packages/b8/44/7bd2007260da11cccca29ba2d4c345f1287aa663db38ee7cefeabf6386a5/zipp-4.1.2-py3-none-any.whl"
+   ]
+  },
+  {
+   "kind": "file",
+   "path": "models/da3-base/config.json",
+   "size": 1205,
+   "sha256": "5e34115ebc17bd2d8d43033c5f72e9446ac8833fd61d3fa160b7e67e0bb5b7b5",
+   "sources": [
+    "https://huggingface.co/depth-anything/DA3-BASE/resolve/f4a6c9b3c95e41c82048423d3493a81ec3fa810e/config.json"
+   ]
+  },
+  {
+   "kind": "file",
+   "path": "models/da3-base/model.safetensors",
+   "size": 541518028,
+   "sha256": "e01067dc1659613083d9145a9a2547ccdbe6ccbbf83c4fe7b3e8a4e2bdae78b5",
+   "sources": [
+    "https://huggingface.co/depth-anything/DA3-BASE/resolve/f4a6c9b3c95e41c82048423d3493a81ec3fa810e/model.safetensors"
+   ]
+  },
+  {
+   "kind": "file",
+   "path": "models/eomt/config.json",
+   "size": 6778,
+   "sha256": "5b11b6c2cc74bfbe1c31871e107d90cf161015818a1bc96dc4db5f1f003e55af",
+   "sources": [
+    "https://huggingface.co/tue-mps/ade20k_semantic_eomt_large_512/resolve/aeb262f5a0bc609236d27f1277c3173ce57aeb27/config.json"
+   ]
+  },
+  {
+   "kind": "file",
+   "path": "models/eomt/preprocessor_config.json",
+   "size": 665,
+   "sha256": "5226f24bf3f64a9ca7687e6a7cd7304244b7857fbab6b4654aa1074a6a5f6597",
+   "sources": [
+    "https://huggingface.co/tue-mps/ade20k_semantic_eomt_large_512/resolve/aeb262f5a0bc609236d27f1277c3173ce57aeb27/preprocessor_config.json"
+   ]
+  },
+  {
+   "kind": "file",
+   "path": "models/eomt/model.safetensors",
+   "size": 1264130192,
+   "sha256": "715f374b2bc9f2329caa99c9c3d425dcb072f2d0751a960534b4bfd35fe5930c",
+   "sources": [
+    "https://huggingface.co/tue-mps/ade20k_semantic_eomt_large_512/resolve/aeb262f5a0bc609236d27f1277c3173ce57aeb27/model.safetensors"
+   ]
+  },
+  {
+   "kind": "file",
+   "path": "models/sam2/config.json",
+   "size": 5698,
+   "sha256": "97ff9f65b76d107acda4247885f0a5555d0048850ae3c5f97183df289aaecde9",
+   "sources": [
+    "https://huggingface.co/facebook/sam2.1-hiera-small/resolve/ee5bba1d82bb8749febdf90f45e84b687142ba03/config.json"
+   ]
+  },
+  {
+   "kind": "file",
+   "path": "models/sam2/model.safetensors",
+   "size": 184305280,
+   "sha256": "0a4067b11ce1e23d5229203f11c718a823060d15a4b23fa2372a7d4b77cbbc60",
+   "sources": [
+    "https://huggingface.co/facebook/sam2.1-hiera-small/resolve/ee5bba1d82bb8749febdf90f45e84b687142ba03/model.safetensors"
+   ]
+  },
+  {
+   "kind": "file",
+   "path": "models/sam2/preprocessor_config.json",
+   "size": 683,
+   "sha256": "6ebf229ee259368ce4a8d4f2fe893a72b053023710853e257253939e601f583d",
+   "sources": [
+    "https://huggingface.co/facebook/sam2.1-hiera-small/resolve/ee5bba1d82bb8749febdf90f45e84b687142ba03/preprocessor_config.json"
+   ]
+  },
+  {
+   "kind": "file",
+   "path": "models/sam2/processor_config.json",
+   "size": 95,
+   "sha256": "f8a68e865cfad115c1c2763f3d93eca7b1c622da06da2a9273eb437fb2389b6d",
+   "sources": [
+    "https://huggingface.co/facebook/sam2.1-hiera-small/resolve/ee5bba1d82bb8749febdf90f45e84b687142ba03/processor_config.json"
+   ]
+  },
+  {
+   "kind": "file",
+   "path": "models/triposg/model_index.json",
+   "size": 525,
+   "sha256": "750af638d10fc67a5f43d19ef0a0d1d3d446174e24b73bddd0a49226016c80c2",
+   "sources": [
+    "https://huggingface.co/VAST-AI/TripoSG/resolve/2c1c516d22d58db486a058d98d31bb6177344e06/model_index.json"
+   ]
+  },
+  {
+   "kind": "file",
+   "path": "models/triposg/feature_extractor_dinov2/preprocessor_config.json",
+   "size": 436,
+   "sha256": "14e780d86fa1861f8751f868d7f45425b5feb55c38ca26f152ca5097ab30f828",
+   "sources": [
+    "https://huggingface.co/VAST-AI/TripoSG/resolve/2c1c516d22d58db486a058d98d31bb6177344e06/feature_extractor_dinov2/preprocessor_config.json"
+   ]
+  },
+  {
+   "kind": "file",
+   "path": "models/triposg/scheduler/scheduler_config.json",
+   "size": 158,
+   "sha256": "ea7c9b4d502dcaba97cd85291cfd7dbd3c6c82cbc4c775af5c6d9224864279c9",
+   "sources": [
+    "https://huggingface.co/VAST-AI/TripoSG/resolve/2c1c516d22d58db486a058d98d31bb6177344e06/scheduler/scheduler_config.json"
+   ]
+  },
+  {
+   "kind": "file",
+   "path": "models/triposg/image_encoder_dinov2/config.json",
+   "size": 1104,
+   "sha256": "8ed81b0d5ffd2c8b2cecd7dc1326d3eefa409bc9d525537b6b2a3c70a992fd02",
+   "sources": [
+    "https://huggingface.co/VAST-AI/TripoSG/resolve/2c1c516d22d58db486a058d98d31bb6177344e06/image_encoder_dinov2/config.json"
+   ]
+  },
+  {
+   "kind": "file",
+   "path": "models/triposg/image_encoder_dinov2/model.safetensors",
+   "size": 1217522888,
+   "sha256": "399fba97a95f22c36834418bc69373364a99af3a1153da1c0fb31db567c92e23",
+   "sources": [
+    "https://huggingface.co/VAST-AI/TripoSG/resolve/2c1c516d22d58db486a058d98d31bb6177344e06/image_encoder_dinov2/model.safetensors"
+   ]
+  },
+  {
+   "kind": "file",
+   "path": "models/triposg/transformer/config.json",
+   "size": 191,
+   "sha256": "54ad779e68f9bc7303122cdf291f6db48dec7c67e41d28c05ac359daf914128a",
+   "sources": [
+    "https://huggingface.co/VAST-AI/TripoSG/resolve/2c1c516d22d58db486a058d98d31bb6177344e06/transformer/config.json"
+   ]
+  },
+  {
+   "kind": "file",
+   "path": "models/triposg/vae/config.json",
+   "size": 335,
+   "sha256": "2fb6ba9b364d42c9681879dca0f7edcb978f2db974a1ca4b15d28f9b15a5baed",
+   "sources": [
+    "https://huggingface.co/VAST-AI/TripoSG/resolve/2c1c516d22d58db486a058d98d31bb6177344e06/vae/config.json"
+   ]
+  },
+  {
+   "kind": "file",
+   "path": "models/klein/flux-2-klein-4b-Q5_K_M.gguf",
+   "size": 3073368640,
+   "sha256": "58c01c75fee2272eadb127f53e26dd05a5a8e7f812e37c36fa44603301f91e54",
+   "sources": [
+    "https://huggingface.co/unsloth/FLUX.2-klein-4B-GGUF/resolve/a09d5bb51ac4000ccd9643d10e9db3ed14200508/flux-2-klein-4b-Q5_K_M.gguf"
+   ]
+  },
+  {
+   "kind": "file",
+   "path": "models/klein/vae.safetensors",
+   "size": 168120878,
+   "sha256": "ca70d2202afe6415bdbcb8793ba8cd99fd159cfe6192381504d6c4d3036e0f04",
+   "sources": [
+    "https://huggingface.co/black-forest-labs/FLUX.2-klein-4B/resolve/e7b7dc27f91deacad38e78976d1f2b499d76a294/vae/diffusion_pytorch_model.safetensors"
+   ]
+  },
+  {
+   "kind": "file",
+   "path": "models/klein-hf/model_index.json",
+   "size": 446,
+   "sha256": "51a76cb1cf3ed37423a1128c79c22faee8e6fbe7f5aaeb737f0a258930dbaac0",
+   "sources": [
+    "https://huggingface.co/black-forest-labs/FLUX.2-klein-4B/resolve/e7b7dc27f91deacad38e78976d1f2b499d76a294/model_index.json"
+   ]
+  },
+  {
+   "kind": "file",
+   "path": "models/klein-hf/scheduler/scheduler_config.json",
+   "size": 486,
+   "sha256": "067afb012cef64553a763447d1efd93daeffcc0123ca7e25b09f8de20b90762e",
+   "sources": [
+    "https://huggingface.co/black-forest-labs/FLUX.2-klein-4B/resolve/e7b7dc27f91deacad38e78976d1f2b499d76a294/scheduler/scheduler_config.json"
+   ]
+  },
+  {
+   "kind": "file",
+   "path": "models/klein-hf/transformer/config.json",
+   "size": 541,
+   "sha256": "09733c74a3da6d17dd0a0472a091a8950c7c6935889c32c16cc800ede05029de",
+   "sources": [
+    "https://huggingface.co/black-forest-labs/FLUX.2-klein-4B/resolve/e7b7dc27f91deacad38e78976d1f2b499d76a294/transformer/config.json"
+   ]
+  },
+  {
+   "kind": "file",
+   "path": "models/klein-hf/vae/config.json",
+   "size": 821,
+   "sha256": "0d6dfb69ae95a5e2ac9836284bbb63d8b38ce67b25ba2dff380752b2a10ab948",
+   "sources": [
+    "https://huggingface.co/black-forest-labs/FLUX.2-klein-4B/resolve/e7b7dc27f91deacad38e78976d1f2b499d76a294/vae/config.json"
+   ]
+  },
+  {
+   "kind": "file",
+   "path": "models/esrgan/x2plus.pth",
+   "size": 67061725,
+   "sha256": "49fafd45f8fd7aa8d31ab2a22d14d91b536c34494a5cfe31eb5d89c2fa266abb",
+   "sources": [
+    "https://github.com/xinntao/Real-ESRGAN/releases/download/v0.2.1/RealESRGAN_x2plus.pth"
+   ]
+  },
+  {
+   "kind": "file",
+   "path": "models/keypoint/keypointrcnn_resnet50_fpn_coco-fc266e95.pth",
+   "size": 237034793,
+   "sha256": "fc266e953d2b302cdcbb9ae66f71f6b0d4649928bf02dc573961e361e4918926",
+   "sources": [
+    "https://download.pytorch.org/models/keypointrcnn_resnet50_fpn_coco-fc266e95.pth"
+   ]
+  },
+  {
+   "kind": "file",
+   "path": "models/maskrcnn/v2.pth",
+   "size": 185828065,
+   "sha256": "73cbd0190fcbe3ba339921fbce2c3a0b6bb9126c9a133c85e43a2a8e060a109e",
+   "sources": [
+    "https://download.pytorch.org/models/maskrcnn_resnet50_fpn_v2_coco-73cbd019.pth"
+   ]
+  },
+  {
+   "kind": "file",
+   "path": "models/lama/big-lama.pt",
+   "size": 205669692,
+   "sha256": "344c77bbcb158f17dd143070d1e789f38a66c04202311ae3a258ef66667a9ea9",
+   "sources": [
+    "https://github.com/Sanster/models/releases/download/add_big_lama/big-lama.pt"
+   ]
+  },
+  {
+   "kind": "file",
+   "path": "models/klein/prompts.pt",
+   "size": 755058805,
+   "sha256": "fb5acc31a27e6d50117b1b00d40f35ce0fe47639be85fdee22a84794651e95a2",
+   "sources": [
+    "https://github.com/bozsi-debug/AiFrameGenerator/releases/download/enter-world-files-1/klein-prompts.pt"
+   ]
+  },
+  {
+   "kind": "file",
+   "path": "models/siglip2/age.pt",
+   "size": 185971137,
+   "sha256": "25221f8e213dc2699004db2c4de4473890ed5c55a602cef519db2671e65f96cd",
+   "sources": [
+    "https://github.com/bozsi-debug/AiFrameGenerator/releases/download/enter-world-files-1/siglip2-age.pt"
+   ]
+  },
+  {
+   "kind": "file",
+   "path": "models/siglip2/car.pt",
+   "size": 19917,
+   "sha256": "2015701f8e481e0293fd5c83a1c0bfff10a47580064399ad5ef39d9e3fe9be07",
+   "sources": [
+    "https://github.com/bozsi-debug/AiFrameGenerator/releases/download/enter-world-files-1/siglip2-car.pt"
+   ]
+  },
+  {
+   "kind": "file",
+   "path": "models/siglip2/room.pt",
+   "size": 93652,
+   "sha256": "877d7121f9ae9ca2141e41b68800af94a384327c1a7769a94145af013f7d5d07",
+   "sources": [
+    "https://github.com/bozsi-debug/AiFrameGenerator/releases/download/enter-world-files-1/siglip2-room.pt"
+   ]
+  },
+  {
+   "kind": "file",
+   "path": "models/triposg/transformer/half.safetensors",
+   "size": 2879167552,
+   "sha256": "f0642336d33bddf1cd2eab30e65681c2f5da3ce1b01ad1e2d3bcfe2dce65d637",
+   "sources": [
+    "https://github.com/bozsi-debug/AiFrameGenerator/releases/download/enter-world-files-1/triposg-transformer-half.safetensors.1",
+    "https://github.com/bozsi-debug/AiFrameGenerator/releases/download/enter-world-files-1/triposg-transformer-half.safetensors.2"
+   ]
+  },
+  {
+   "kind": "file",
+   "path": "models/triposg/vae/half.safetensors",
+   "size": 485361346,
+   "sha256": "eaa65c77369291e6d3f0272657723e892473b717423f7a5f95c28b657ada0779",
+   "sources": [
+    "https://github.com/bozsi-debug/AiFrameGenerator/releases/download/enter-world-files-1/triposg-vae-half.safetensors"
+   ]
+  },
+  {
+   "kind": "zip",
+   "path": "code.zip",
+   "size": 264518,
+   "sha256": "b579eac31ac8290512247248a9760f1e582aace45f222455a6fa713bf2f98cb5",
+   "sources": [
+    "https://github.com/bozsi-debug/AiFrameGenerator/releases/download/enter-world-files-1/code.zip"
+   ]
+  }
+ ]
+}

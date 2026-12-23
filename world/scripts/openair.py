@@ -3,7 +3,7 @@ Step 1 (`film`): what the clean film picture shows and how far it is."""
 import pickle, sys, time, cv2, numpy as np
 from scipy import ndimage as ndi
 from gpu import ROOT
-import kinds, level, measure, pieces, soil, upright
+import kinds, level, measure, pieces, room, soil, upright
 G = {n: i for i, n in enumerate(kinds.ORDER)}
 LAND = 38.                              # metres: in open country the far picture begins here already
 
@@ -401,7 +401,7 @@ def go(name, pool, keep=(), nobody=False):
         if 'bodies' in keep and b.exists(): bodies = pickle.loads(b.read_bytes()); bodies = bodies['bodies'] if isinstance(bodies, dict) else bodies
         else: m['along'] = (0., 1.); sorted_out(r, m, say, q); bodies = figures.build(r, m, pool, say, name, ROOT / f'out/fig_stage_{name}.pkl'); b.write_bytes(pickle.dumps(bodies, 4)); fresh['bodies'] = time.time() - t1
         p = ready(p); bodies = chosen(bodies, r, m, p)
-    p = ready(p); old = json.loads(took.read_text()) if took.exists() else {}; old.update(fresh); took.write_text(json.dumps(old)); info = dict(frames=r['frames'], people=sum(x['kind'] == 'person' for x in bodies), things=sum(x['kind'] != 'person' for x in bodies) + sum(c['kind'] != 1 for c in p['cards']), level=pool.card.label, card=pool.card.name, total=round(sum(old.values()))); mb = pack.open_air(ROOT / f'viewer/levels/{name}.js', name, TITLES.get(name, name), r['full'], r['K'], m['level'], p, bodies, info); say(f'{name} kész, {mb:.0f} MB, {len(bodies)} test')
+    p = ready(p); old = json.loads(took.read_text()) if took.exists() else {}; old.update(fresh); took.write_text(json.dumps(old)); info = dict(frames=r['frames'], people=sum(x['kind'] == 'person' for x in bodies), things=sum(x['kind'] != 'person' for x in bodies) + sum(c['kind'] != 1 for c in p['cards']), level=pool.card.label, card=pool.card.name, total=round(sum(old.values()))); mb = pack.open_air(ROOT / f'viewer/levels/{name}.js', name, TITLES.get(name, name), *room.shown(r, m['level']), p, bodies, info); say(f'{name} kész, {mb:.0f} MB, {len(bodies)} test')
 
 if __name__ == '__main__':
     from models import Pool; from gpu import Card

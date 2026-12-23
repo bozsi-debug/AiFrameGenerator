@@ -2,7 +2,7 @@
 
     python tools/assemble_world.py WORKSHOP [TARGET] [--builder=FOLDER]
 
-WORKSHOP  a folder where the builder was prepared as docs/components.md describes: python/, venv/, models/, da3-src/, triposg-src/
+WORKSHOP  a folder where the builder was prepared as docs/components.md describes: python/, venv/, models/, da3-src/
 TARGET    default data/world of this project
 --builder the builder's own files, default world/ of this project
 
@@ -78,7 +78,7 @@ def main() -> int:
 
     sizes = {"python": tree(Path(home), target / "python", {"__pycache__"})}
     sizes["packages"] = tree(workshop / "venv/Lib/site-packages", target / "python/Lib/site-packages", {"__pycache__"})
-    for name in ("da3-src", "triposg-src"):
+    for name in ("da3-src",):
         sizes[name] = tree(workshop / name, target / name)
     sizes["models"] = sum(put(f, target / f.relative_to(workshop)) for m in MODELS for f in (workshop / "models").glob(m) if f.is_file())
     for part in ("scripts", "viewer"):                       # the builder's own files are always copied: they change

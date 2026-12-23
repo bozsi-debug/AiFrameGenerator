@@ -1,20 +1,25 @@
+using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Windows;
+using InterpolatIt.Core.Capture;
 using InterpolatIt.Core.World;
 
 namespace InterpolatIt.App;
 
 /// <summary>
-/// Enter World: remembers the last seconds of the selected window, rebuilds the paused scene in 3D and opens it. Off
-/// until the user switches it on, and offered only where its files are and the graphics card is strong enough.
+/// Enter World: remembers the last seconds of the selected window, rebuilds the scene around the chosen moment in 3D
+/// and opens it. Off until the user switches it on. Only the edition that brings the builder shows it, and it works only
+/// where the graphics card is strong enough and the builder's files have been downloaded.
 /// </summary>
 public partial class MainWindow
 {
     private const uint WorldKey = 0x57;                 // W, with Ctrl+Alt
+    private const double ShortWait = 1.5, LongWait = 6;
 
     private WorldKit? _worldKit;
     private WorldMaker? _worldMaker;
+    private WorldSetup? _worldSetup;
     private ShotHistory? _history;
     private nint _historyWindow;
     private bool _historyBusy;
@@ -24,30 +29,83 @@ public partial class MainWindow
     private double _worldMinutes, _worldLongest;
     private bool _worldAsked;
     private Func<string>? _worldNote;
-    private bool WorldOffered => WorldPanel.Visibility == Visibility.Visible;
+
+    private bool WorldOffered => _worldMaker is not null;
 
     private void PrepareWorld()
     {
-        string root = Environment.GetEnvironmentVariable("AVFG_WORLD_ROOT")
-            ?? Path.Combine(Path.GetDirectoryName(SettingsStore.DataDirectory)!, "world");
-        var kit = new WorldKit(root);
         string shipped = Path.Combine(AppContext.BaseDirectory, "world");
-        if (kit.Prepared && Environment.GetEnvironmentVariable("AVFG_WORLD_ROOT") is null)
+        string? other = Environment.GetEnvironmentVariable("AVFG_WORLD_ROOT");
+        if (WorldFiles.Read(Path.Combine(shipped, "files.json")) is not { } files) return;               // the edition without Enter World
+        var kit = new WorldKit(other ?? Path.Combine(Path.GetDirectoryName(SettingsStore.DataDirectory)!, "world")) { Files = other is null ? files : null };
+        WorldPanel.Visibility = Visibility.Visible;
+        Title = Loc.T("app.title") + " + Enter World";
+        long memory = GC.GetGCMemoryInfo().TotalAvailableMemoryBytes;
+        bool strong = _cards.Any(card => WorldKit.Suits(card.VendorId, card.Name, card.VramBytes, memory));
+        if (strong && !kit.Prepared && other is null) _worldSetup = new WorldSetup(kit.Root, files);
+        if (kit.Prepared && other is null)
         {
-            try { if (kit.Refresh(shipped) is > 0 and int files) Log($"world: {files} files of the builder brought up to date"); }
+            try { if (kit.Refresh(shipped) is > 0 and int renewed) Log($"world: {renewed} files of the builder brought up to date"); }
             catch (Exception error) when (error is IOException or UnauthorizedAccessException) { Log("world: " + error.Message); }
         }
-        long memory = GC.GetGCMemoryInfo().TotalAvailableMemoryBytes;
-        bool offered = kit.Installed && _cards.Any(card => WorldKit.Suits(card.VendorId, card.Name, card.VramBytes, memory));
-        WorldPanel.Visibility = offered ? Visibility.Visible : Visibility.Collapsed;
-        if (!offered) return;
-        (_worldKit, _worldMaker) = (kit, new WorldMaker(kit));
-        try { if (_worldMaker.TidyUnfinished() is > 0 and int left) Log($"world: removed what {left} unfinished worlds had left"); }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { Log("world: " + error.Message); }
-        WorldSwitch.IsChecked = _settings.EnterWorld;
+        _worldKit = kit;
+        if (strong && kit.Installed)
+        {
+            _worldMaker = new WorldMaker(kit);
+            try { if (_worldMaker.TidyUnfinished() is > 0 and int left) Log($"world: removed what {left} unfinished worlds had left"); }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException) { Log("world: " + error.Message); }
+            WorldSwitch.IsChecked = _settings.EnterWorld;
+        }
         ListWorlds(null);
         ShowWorld();
     }
+
+    /// <summary>Downloads the builder and its networks, about 14 GB. Can be stopped at any time and goes on where it was.</summary>
+    private async Task SetUpWorldAsync(WorldSetup setup)
+    {
+        using var cancel = _worldCancel = new CancellationTokenSource();
+        _worldNote = null;
+        ShowWorld();
+        var watch = Stopwatch.StartNew();
+        long first = -1;
+        var progress = new Progress<WorldSetupStep>(step =>
+        {
+            if (_worldCancel != cancel) return;
+            WorldProgress.IsIndeterminate = step.Step != "download";
+            if (step.Step != "download") { WorldText.Text = Loc.T("world.get.unpack"); return; }
+            if (first < 0) first = step.Done;
+            WorldProgress.Value = step.Done / (double)step.Total;
+            double rate = (step.Done - first) / Math.Max(1, watch.Elapsed.TotalSeconds);
+            WorldText.Text = Loc.T("world.get.progress", Gigabytes(step.Done), Gigabytes(step.Total))
+                + (watch.Elapsed.TotalSeconds > 5 && rate > 1000 ? "  ·  " + LeftText((step.Total - step.Done) / rate) : "");
+        });
+        string? problem = null;
+        try { await Task.Run(() => setup.InstallAsync(new WorldMaker(_worldKit!).PythonAsync, progress, cancel.Token)); }
+        catch (OperationCanceledException) { problem = ""; }
+        catch (NoSpaceException error) { problem = Loc.T("world.get.space", Gigabytes(error.Needed)); }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or System.Net.Http.HttpRequestException or InvalidDataException or System.ComponentModel.Win32Exception)
+        {
+            problem = Loc.T("world.get.failed", error.Message);
+        }
+        _worldCancel = null;
+        WorldProgress.IsIndeterminate = false;
+        Log("world: setup " + (problem is null ? "finished" : problem.Length == 0 ? "stopped" : problem));
+        if (_closing) return;
+        if (problem is null)
+        {
+            _worldSetup = null;
+            PrepareWorld();
+            if (WorldOffered) _hotkeys?.Register(HotkeyService.Control | HotkeyService.Alt, WorldKey, MakeWorldByKey);
+            else problem = Loc.T("world.get.failed", "");
+        }
+        if (!string.IsNullOrEmpty(problem)) _worldNote = () => problem;
+        ShowWorld();
+    }
+
+    private static string Gigabytes(long bytes) => (bytes / 1e9).ToString("0.0", CultureInfo.InvariantCulture);
+
+    private static string LeftText(double seconds)
+        => Loc.T("world.left", Math.Max(1, Math.Ceiling(seconds / 60)).ToString("0", CultureInfo.InvariantCulture));
 
     private void World_Changed(object sender, RoutedEventArgs e)
     {
@@ -107,17 +165,23 @@ public partial class MainWindow
 
     private void ShowWorld()
     {
-        if (!WorldOffered || _closing) return;
-        bool making = _worldCancel is not null, picture = _history?.HasShot == true;
+        if (_worldKit is null || _closing) return;
+        bool making = _worldCancel is not null, picture = _history?.HasShot == true, setUp = _worldSetup is not null;
+        WorldSwitch.Visibility = WorldOffered ? Visibility.Visible : Visibility.Collapsed;
         WorldSwitch.IsEnabled = !making;
-        WorldButton.IsEnabled = making || picture;
-        WorldButton.Content = Loc.T(making ? "world.cancel" : "world.make");
+        WorldButton.Visibility = WorldOffered || setUp ? Visibility.Visible : Visibility.Collapsed;
+        WorldButton.IsEnabled = making || picture || setUp;
+        WorldButton.Content = Loc.T(making ? "world.cancel" : setUp ? "world.get.button" : "world.make");
         WorldProgress.Visibility = making ? Visibility.Visible : Visibility.Collapsed;
         bool any = WorldList.Items.Count > 0;
+        WorldListPart.Visibility = WorldOffered || any ? Visibility.Visible : Visibility.Collapsed;
         WorldListRow.Visibility = any ? Visibility.Visible : Visibility.Collapsed;
+        WorldNone.Visibility = any ? Visibility.Collapsed : Visibility.Visible;
         WorldEnterButton.IsEnabled = WorldDeleteButton.IsEnabled = any && !making && WorldList.SelectedItem is not null;
         if (making) return;
         string text = _worldNote is not null ? _worldNote()
+            : setUp ? Loc.T("world.get", Gigabytes(_worldSetup!.Missing()), Gigabytes(_worldKit.Files!.DiskBytes))
+            : !WorldOffered ? Loc.T("world.weak")
             : WorldSwitch.IsChecked != true ? Loc.T("world.off")
             : (_historyProblem ?? _history?.Problem) is string problem ? problem
             : !picture ? Loc.T("world.waiting")
@@ -135,30 +199,62 @@ public partial class MainWindow
 
     private void MakeOrCancelWorld()
     {
-        if (_closing || !WorldOffered) return;
+        if (_closing) return;
         if (_worldCancel is { } running) { running.Cancel(); return; }
-        if (_history is not { HasShot: true } history || !_transition.IsCompleted) return;
-        string title = (WindowList.SelectedItem as WindowItem)?.Info.Title ?? "";
-        _worldTask = MakeWorldAsync(history, title);
+        if (_worldSetup is { } setup) { _worldTask = SetUpWorldAsync(setup); return; }
+        if (!WorldOffered || _history is not { HasShot: true } history || !_transition.IsCompleted) return;
+        if (WindowList.SelectedItem is not WindowItem { Info: var window } || !history.Choose()) return;      // this very moment
+        _worldTask = MakeWorldAsync(history, window);
     }
 
-    private async Task MakeWorldAsync(ShotHistory history, string title)
+    /// <summary>
+    /// Waits until the pictures after the chosen one are there. A paused film is asked to go on for that moment if its
+    /// player offers that to Windows; otherwise the user can do it, or the world is built from the pictures before.
+    /// </summary>
+    private async Task FollowFilmAsync(ShotHistory history, WindowInfo window, CancellationToken cancel)
+    {
+        bool wasPaused = history.Still > .5;
+        var paused = wasPaused ? await FilmPlayer.PausedAsync(window) : null;
+        bool still = wasPaused && (paused is null || !await paused.PlayAsync());
+        var watch = Stopwatch.StartNew();
+        try
+        {
+            while (watch.Elapsed.TotalSeconds < 15)
+            {
+                var (pictures, ended) = history.Following();
+                if (pictures >= ShotHistory.Near || ended) break;
+                double patience = pictures == 0 && wasPaused ? LongWait : ShortWait;
+                if (history.Still > patience && watch.Elapsed.TotalSeconds > patience) break;
+                WorldText.Text = pictures == 0 && still ? Loc.T("world.step.play") : Loc.T("world.step.follow", pictures, ShotHistory.Near);
+                WorldProgress.Value = 0;
+                await Task.Delay(100, cancel);
+            }
+        }
+        finally { if (paused is not null) await paused.PauseAsync(); }
+    }
+
+    private async Task MakeWorldAsync(ShotHistory history, WindowInfo window)
     {
         using var cancel = _worldCancel = new CancellationTokenSource();
         (_history, _historyWindow) = (null, 0);                         // from here on this method owns it: FollowWindow must not close it meanwhile
         _worldNote = null;
-        WorldText.Text = StepText("look", _worldMinutes * 60);
+        WorldText.Text = Loc.T("world.step.follow", 0, ShotHistory.Near);
         WorldProgress.Value = 0;
         ShowWorld();
         string name = WorldKit.NewName(DateTime.Now);
-        title = Shorten(title, 60) + DateTime.Now.ToString(" · HH:mm", CultureInfo.InvariantCulture);
+        string title = Shorten(window.Title, 60) + DateTime.Now.ToString(" · HH:mm", CultureInfo.InvariantCulture);
         WorldReport report;
         try
         {
             SavedShot saved;
-            try { saved = await Task.Run(() => history.Save(_worldKit!.PicturesOf(name))); }
+            try
+            {
+                await FollowFilmAsync(history, window, cancel.Token);
+                WorldText.Text = StepText("look", _worldMinutes * 60);
+                saved = await Task.Run(() => history.Save(_worldKit!.PicturesOf(name)));
+            }
             finally { await Task.Run(history.Dispose); }
-            Log($"world: {saved.Pictures} pictures of {saved.Film.Width}x{saved.Film.Height}{(saved.WholeWindow ? " (whole window)" : "")}");
+            Log($"world: {saved.Before} pictures before, {saved.After} after, {saved.Film.Width}x{saved.Film.Height}{(saved.WholeWindow ? " (whole window)" : "")}{(saved.ControlsAvoided ? ", the player's controls avoided" : "")}");
             if (_session is not null)                                   // the builder needs the whole card
             {
                 _transition = StopAsync(Loc.T("world.stopped"));
@@ -203,7 +299,7 @@ public partial class MainWindow
 
     private static string StepText(string step, double left)
         => Loc.T("world.step." + (step is "place" or "people" or "pack" ? step : "look")) + (left > 0
-            ? "  ·  " + Loc.T("world.left", Math.Max(1, Math.Ceiling(left / 60)).ToString("0", CultureInfo.InvariantCulture)) : "");
+            ? "  ·  " + LeftText(left) : "");
 
     private static string Shorten(string text, int most) => text.Length <= most ? text : text[..(most - 1)].TrimEnd() + "…";
 
@@ -232,6 +328,13 @@ public partial class MainWindow
             ShowWorld();
         };
         window.ShowOn(this);
+    }
+
+    private void WorldFolder_Click(object sender, RoutedEventArgs e)
+    {
+        if (_worldKit is null || !Directory.Exists(_worldKit.Levels)) return;
+        try { Process.Start(new ProcessStartInfo(_worldKit.Levels) { UseShellExecute = true })?.Dispose(); }
+        catch (System.ComponentModel.Win32Exception error) { Log("world: " + error.Message); }
     }
 
     private void WorldDelete_Click(object sender, RoutedEventArgs e)

@@ -401,7 +401,7 @@ def park(pool, but=None):
     for n in list(pool.on):
         if n == but: continue
         pool.on.discard(n); m = pool.have.get(n); keep = spare() > (17 if n in ('flux', 'shaper') else 10)
-        if n == 'shaper' and m is not None: m.pipe.vae.memory = None      # its remembered decoder state lives on the card
+        if n == 'shaper' and m is not None: m.pipe.read.memory = None      # its remembered decoder state lives on the card
         if keep or m is None:
             if m is not None: pool._move(n, 'cpu')
             continue
@@ -425,7 +425,7 @@ class On:
         except BaseException: self.turn.__exit__(None, None, None); raise
     def __exit__(self, *e):
         m = self.pool.have.get('shaper')
-        if m is not None: m.pipe.vae.memory = None
+        if m is not None: m.pipe.read.memory = None
         if e[0] is not None or awaited(): park(self.pool)
         return self.turn.__exit__(None, None, None)
 

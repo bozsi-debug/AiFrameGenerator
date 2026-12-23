@@ -166,11 +166,18 @@
                 <ProgressBar x:Name="WorldProgress" Minimum="0" Maximum="1" Height="6" Margin="0,8,0,0" Visibility="Collapsed"
                              AutomationProperties.Name="{local:T world.title}"/>
                 <Button x:Name="WorldButton" Content="{local:T world.make}" HorizontalAlignment="Stretch" Margin="0,10,0,0" Click="WorldMake_Click"/>
+                <StackPanel x:Name="WorldListPart">
+                <DockPanel Margin="0,16,0,0">
+                    <TextBlock DockPanel.Dock="Right" VerticalAlignment="Bottom"><Hyperlink Foreground="{DynamicResource AppAccent}" Click="WorldFolder_Click"><Run Text="{local:T world.folder}"/></Hyperlink></TextBlock>
+                    <TextBlock Text="{local:T world.list}" FontWeight="SemiBold"/>
+                </DockPanel>
+                <TextBlock x:Name="WorldNone" Text="{local:T world.none}" TextWrapping="Wrap" Foreground="{DynamicResource AppMuted}" Margin="0,6,0,0"/>
                 <DockPanel x:Name="WorldListRow" Margin="0,8,0,0">
                     <Button DockPanel.Dock="Right" x:Name="WorldDeleteButton" Content="{local:T world.delete}" Margin="8,0,0,0" Click="WorldDelete_Click"/>
                     <Button DockPanel.Dock="Right" x:Name="WorldEnterButton" Content="{local:T world.enter}" Margin="8,0,0,0" Click="WorldEnter_Click"/>
-                    <ComboBox x:Name="WorldList" AutomationProperties.Name="{local:T world.list}" ToolTip="{local:T world.list}"/>
+                    <ComboBox x:Name="WorldList" AutomationProperties.Name="{local:T world.list}"/>
                 </DockPanel>
+                </StackPanel>
             </StackPanel>
         </Border>
 

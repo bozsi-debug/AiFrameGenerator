@@ -65,25 +65,60 @@ def solids(img, bare, D, K, lv, fl, finder, da3, most):
         if st[i, 4] < 200 or (np.median(ratio[c]) < 1.1 and not (c & taken).any()): wipe[c] = 0
     return found, wipe, da
 
+def look_around(files, F, pool, say):
+    """What the pictures before and after the chosen one add (around.py). Files are in this order: before it, after it backwards (their numbers start at 50), the chosen one."""
+    import around
+    if len(files) < 3: return None
+    pics = [np.asarray(Image.open(f).convert('RGB')) for f in files]; H, W = pics[-1].shape[:2]
+    if any(p.shape != pics[-1].shape for p in pics): return None
+    after = sum(f.stem.isdigit() and int(f.stem) >= 50 for f in files[:-1]); found = [F(Image.fromarray(p), wanted=None, score=.4) for p in pics]; busy = [around.people_of(q, (H, W)) for q in found]; ways = around.moves(pics, busy, after); turn = around.turned(ways, W, H); say(f'{len(files) - 1 - after} kép előtte, {after} utána; {sum(h is not None for h, _ in ways)} illeszkedik, a kamera elfordulása a kép {turn:.0%}-a'); busy = around.drives(found, busy, ways, W, H); wide = None
+    if turn > .05:
+        m = pool.get('da3'); fs = []
+        for p in [pics[-1]] + pics[:-1][::-1][:4]: q = m.inference([p], process_res=504); h, w = q.depth[0].shape; k = q.intrinsics[0]; fs.append(float(np.sqrt(k[0, 0] * W / w * k[1, 1] * H / h)))
+        f0 = float(np.median([f for f in fs if abs(f / fs[0] - 1) < .15])); from build import fill
+        wide = around.widen(pics, busy, ways, f0, fill, say)
+        if wide: wide.update(own=pics[-1], f0=f0); ways = wide['ways']
+    return dict(frames=pics[:-1], busy=busy[:-1], ways=ways, wide=wide)
+
+def shown(r, level):
+    """The chosen film picture itself with its lens and direction: the walk starts there, also when the place was built from a wider picture. Returns (picture, lens, camera to level frame)."""
+    q = r.get('shown')
+    if not q: return r['full'], r['K'], level
+    H, W = q['film'].shape[:2]; z = r['K'][1, 1] / q['fw']; return q['film'], np.array([[q['f'] * z, 0, (W - 1) / 2], [0, q['f'] * z, (H - 1) / 2], [0, 0, 1.]]), np.asarray(level) @ q['R']
+
 def build(name, files, pool, d, say, outdoor=False, child=False, world=True):
     T = {}; tick = time.perf_counter(); lap = lambda k: (T.__setitem__(k, T.get(k, 0) + time.perf_counter() - tick), )
-    im = Image.open(files[-1]).convert('RGB'); full = np.asarray(im); H, W = full.shape[:2]; F = pool.get('finder'); found = F(im, wanted=None, score=.5); ps = whole([f for f in found if f['score'] > .6 or f['name'] != 'person']); most = 9; pickf = [files[i] for i in np.unique(np.linspace(0, len(files) - 1, min(most, len(files))).round().astype(int))]; masks = []
+    im = Image.open(files[-1]).convert('RGB'); full = np.asarray(im); H, W = full.shape[:2]; F = pool.get('finder'); shot = look_around(files, F, pool, say)
+    if shot and shot['wide']: q = shot['wide']; full = q['full']; im = Image.fromarray(full); H, W = full.shape[:2]; im.save(d / 'wide.png'); files, count = [d / 'wide.png'], len(files)
+    else: count = len(files)
+    F = pool.get('finder'); found = F(im, wanted=None, score=.5); ps = whole([f for f in found if f['score'] > .6 or f['name'] != 'person']); most = 9; pickf = [files[i] for i in np.unique(np.linspace(0, len(files) - 1, min(most, len(files))).round().astype(int))]; masks = []
     for f in pickf[:-1]: g = whole(F(Image.open(f).convert('RGB'), wanted=('person', 'backpack', 'handbag', 'tie'), score=.4)); masks.append(np.any([p['mask'] for p in g], 0) if g else np.zeros((H, W), bool))
     masks.append(np.any([p['mask'] for p in ps], 0) if ps else np.zeros((H, W), bool)); say('szereplők megkeresve')
-    small = small_size(W, H, pool.card.view); out = big(np.asarray(pool.get('flux')('empty', [im.resize(small, Image.LANCZOS)], small)), W, H); change = cv2.GaussianBlur(np.abs(out.astype(np.float32) - full).mean(-1), (0, 0), 4); gone = []
+    small = small_size(W, H, pool.card.view); out = big(np.asarray(pool.get('flux')('empty', [im.resize(small, Image.LANCZOS)], small)), W, H).copy(); change = cv2.GaussianBlur(np.abs(out.astype(np.float32) - full).mean(-1), (0, 0), 4); gone = []
     for p in ps:
         y0, y1, x0, x1 = p['box'][1], p['box'][3], p['box'][0], p['box'][2]; m = p['mask'][y0:y1, x0:x1]; g = [cv2.GaussianBlur(cv2.cvtColor(q[y0:y1, x0:x1], cv2.COLOR_RGB2GRAY).astype(np.float32), (0, 0), 2)[m] for q in (full, out)]
         if np.corrcoef(*g)[0, 1] <= .8: gone.append(p)      # else a statue: it stays with the place
     hide = np.any([p['mask'] for p in gone], 0) if gone else np.zeros((H, W), bool); near = cv2.dilate(hide.astype(np.uint8), np.ones((3, 3)), iterations=int(.05 * H)); a = cv2.GaussianBlur(np.maximum(cv2.dilate(hide.astype(np.uint8), np.ones((25, 25))), ((change > 22) & (near > 0)).astype(np.uint8)).astype(np.float32), (0, 0), 5)[..., None]
-    known = 1 - cv2.dilate(masks[-1].astype(np.uint8), np.ones((41, 41))).astype(np.float32); furnished = (full * (1 - a) + match(out, full, known) * a).clip(0, 255).astype(np.uint8); say('üres háttér kész')
+    known = 1 - cv2.dilate(masks[-1].astype(np.uint8), np.ones((41, 41))).astype(np.float32); out = match(out, full, known)
+    if shot and hide.any(): import around; real_, sure_ = around.behind(shot['frames'], shot['busy'], shot['ways'], full, a[..., 0] > .02, say); out = out * (1 - sure_[..., None]) + real_ * sure_[..., None]      # what stands behind the people, where another picture of the shot shows it
+    loose = np.any([f['mask'] for f in found if f['name'] == 'umbrella'] or [np.zeros((H, W), bool)], 0) & ~hide      # an umbrella whose handle is not seen would stay in the air when its owner is taken out
+    if gone and loose.any(): from build import fill; loose = cv2.dilate(loose.astype(np.uint8), np.ones((2 * max(4, W // 150) + 1,) * 2)) > 0; q = cv2.GaussianBlur(loose.astype(np.float32), (0, 0), 2)[..., None]; out = out * (1 - q) + np.asarray(fill((full * (1 - a) + out * a).clip(0, 255).astype(np.uint8), loose)) * q; a = np.maximum(a, q)
+    furnished = (full * (1 - a) + out * a).clip(0, 255).astype(np.uint8); say('üres háttér kész')
     bare = big(np.asarray(pool.get('flux')('bare_out' if outdoor and not world else 'bare', [Image.fromarray(furnished).resize(small, Image.LANCZOS)], small)), W, H); m = pool.get('da3'); m0 = m.inference([bare], process_res=1008); k0 = m0.intrinsics[0]; h0, w0 = m0.depth[0].shape; K0 = k0.copy(); K0[0] *= W / w0; K0[1] *= H / h0; K0[0, 0] = K0[1, 1] = np.sqrt(K0[0, 0] * K0[1, 1]); fl0 = floor_plane(grid((w0, h0), k0) * m0.depth[0][..., None], np.random.default_rng(1)); up0 = np.asarray(fl0[0]) if fl0 and fl0[0][1] < -.8 else np.array([0, -1., 0])
     F2 = pool.waiting('finder'); F2.sam.cuda(); things, wipe, near_depth = solids(furnished, bare, None, K0, level(up0), None, F2, m, pool.card.things) if world else (lambda o: o.furniture(furnished, bare, m, F2, wheels=o.vehicles(F2, furnished) if outdoor else ()))(__import__('objects')); F2.sam.cpu(); torch.cuda.empty_cache()
     a = cv2.GaussianBlur(cv2.dilate(wipe, np.ones((19, 19))).astype(np.float32), (0, 0), 4)[..., None]; plate = (furnished * (1 - a) + match(bare, furnished, 1 - cv2.dilate(wipe, np.ones((31, 31))).astype(np.float32)) * a).clip(0, 255).astype(np.uint8); Image.fromarray(furnished).save(d / 'furnished.png'); Image.fromarray(plate).save(d / 'plate.png'); say(f'{len(gone)} szereplő és {len(things)} tárgy külön véve')
-    # Camera of every frame, measured together with the bare picture.
-    p, _, _ = run(m, pickf[:-1] + [d / 'plate.png'], 504 if len(pickf) > 1 else 1008); E = np.tile(np.eye(4), (len(pickf), 1, 1)); E[:, :3, :4] = p.extrinsics[:, :3, :4]; rel = E @ np.linalg.inv(E[-1]); D, Ks = p.depth, p.intrinsics; dh, dw = D[-1].shape; k = Ks[-1]; fl = floor_plane(grid((dw, dh), k) * D[-1][..., None], np.random.default_rng(1)); up = np.asarray(fl[0]) if fl and fl[0][1] < -.8 else np.array([0, -1., 0]); floor = float(fl[1]) if fl else 0
-    K = k.copy(); K[0] *= W / dw; K[1] *= H / dh; K[0, 2] += (W / dw - 1) / 2; K[1, 2] += (H / dh - 1) / 2; one = m.inference([full], process_res=1008); true_f = lambda q, w, h: float(np.sqrt(q[0, 0] * W / w * q[1, 1] * H / h)); near504 = [m.inference([x], process_res=504) for x in [full] + [np.asarray(Image.open(f).convert('RGB')) for f in pickf[:-1][::-1][:4]]]; fs = [true_f(q.intrinsics[0], q.depth[0].shape[1], q.depth[0].shape[0]) for q in near504]; fs = [f for f in fs if abs(f / fs[0] - 1) < .15];      # only untouched film pictures: painted ones give a lens up to a fifth too short
-    say('lencse ' + ', '.join(f'{f:.0f}' for f in fs) + ' képpont'); K[0, 0] = K[1, 1] = float(np.median(fs)); k[0, 0] = K[1, 1] * dw / W; k[1, 1] = K[1, 1] * dh / H; full_d = one.depth[0]; far = cv2.resize(D[-1].astype(np.float32), (W, H), interpolation=cv2.INTER_LINEAR); on = lambda x: cv2.resize(x, (W, H), interpolation=cv2.INTER_LINEAR); calm = ~cv2.dilate((hide | (wipe > 0)).astype(np.uint8), np.ones((31, 31))).astype(bool); calm = calm if calm.mean() > .1 else ~hide
+    # The camera from the bare picture alone, and together with the other pictures of the shot. When the two disagree about where up is, the others mislead (a soft old series, a zoom): then the bare picture alone counts.
+    def seen_from(p): D, k = p.depth[-1], p.intrinsics[-1]; dh, dw = D.shape; fl = floor_plane(grid((dw, dh), k) * D[..., None], np.random.default_rng(1)); return D, k, fl, np.asarray(fl[0]) if fl and fl[0][1] < -.8 else np.array([0, -1., 0])
+    p, _, _ = run(m, [d / 'plate.png'], 1008); D, k, fl, up = seen_from(p); rel = Ks = None
+    if len(pickf) > 1:
+        q, _, _ = run(m, pickf[:-1] + [d / 'plate.png'], 504); D2, k2, fl2, up2 = seen_from(q); off = float(np.degrees(np.arccos(np.clip(up @ up2 / np.linalg.norm(up) / np.linalg.norm(up2), -1, 1)))); say(f'a kamera állása {len(pickf)} képből {off:.1f} fokkal tér el attól, amit a kép maga mutat' + (', a kép maga számít' if off > 4 else ''))
+        if off <= 4: D, k, fl, up, p = D2, k2, fl2, up2, q; E = np.tile(np.eye(4), (len(pickf), 1, 1)); E[:, :3, :4] = p.extrinsics[:, :3, :4]; rel, Ks = E @ np.linalg.inv(E[-1]), p.intrinsics
+    dh, dw = D.shape; k = k.copy(); floor = float(fl[1]) if fl else 0
+    K = k.copy(); K[0] *= W / dw; K[1] *= H / dh; K[0, 2] += (W / dw - 1) / 2; K[1, 2] += (H / dh - 1) / 2; one = m.inference([full], process_res=1008); true_f = lambda q, w, h: float(np.sqrt(q[0, 0] * W / w * q[1, 1] * H / h)); near504 = [m.inference([x], process_res=504) for x in [full] + [np.asarray(Image.open(f).convert('RGB')) for f in pickf[:-1][::-1][:4]]]; fs = [true_f(q.intrinsics[0], q.depth[0].shape[1], q.depth[0].shape[0]) for q in near504]; fs = [f for f in fs if abs(f / fs[0] - 1) < .15]; fs = [shot['wide']['f']] if shot and shot['wide'] else fs;      # only untouched film pictures: painted ones give a lens up to a fifth too short
+    say('lencse ' + ', '.join(f'{f:.0f}' for f in fs) + ' képpont'); K[0, 0] = K[1, 1] = float(np.median(fs)); k[0, 0] = K[1, 1] * dw / W; k[1, 1] = K[1, 1] * dh / H; full_d = one.depth[0]; far = cv2.resize(D.astype(np.float32), (W, H), interpolation=cv2.INTER_LINEAR); on = lambda x: cv2.resize(x, (W, H), interpolation=cv2.INTER_LINEAR); calm = ~cv2.dilate((hide | (wipe > 0)).astype(np.uint8), np.ones((31, 31))).astype(bool); calm = calm if calm.mean() > .1 else ~hide
     fd, nd = on(full_d) * float(np.median((far / on(full_d))[calm])), near_depth * float(np.median((far / near_depth)[calm]))
-    S = Sphere(pool.card.pano, pool.card.pano // 2); S.paste(plate, np.eye(3), K, only_new=False); extra = real_surroundings(S, pickf, D, Ks, rel, masks, p.conf, up, floor) if len(pickf) > 1 else 0; real = S.know.copy(); say(f'korábbi képkockák beillesztve ({extra:.1%} valódi környezet)')
+    S = real = None
+    if world:                                                # only the older ways of building need the panorama
+        S = Sphere(pool.card.pano, pool.card.pano // 2); S.paste(plate, np.eye(3), K, only_new=False); extra = real_surroundings(S, pickf, p.depth, Ks, rel, masks, p.conf, up, floor) if rel is not None else 0; real = cv2.resize(S.know, (2048, 1024), interpolation=cv2.INTER_AREA)
     if world: surround(S, pool, level(up), outdoor, 2 * np.degrees(np.arctan(W / 2 / K[0, 0])), palette(plate), say, tones(plate))
-    return dict(full=full, furnished=furnished, plate=plate, sphere=S, K=K, Kd=k, D=D[-1], up=up, floor=floor, people=[p['mask'] for p in gone], things=[t['mask'] for t in things], depth_people=fd, depth_things=nd, real=cv2.resize(real, (2048, 1024), interpolation=cv2.INTER_AREA), child=child, frames=len(files))
+    return dict(full=full, furnished=furnished, plate=plate, sphere=S, K=K, Kd=k, D=D, up=up, floor=floor, people=[p['mask'] for p in gone], things=[t['mask'] for t in things], depth_people=fd, depth_things=nd, real=real, child=child, frames=count, **(dict(shown=dict(film=shot['wide']['own'], f=shot['wide']['f0'], fw=shot['wide']['f'], R=shot['wide']['R'])) if shot and shot['wide'] else {}))

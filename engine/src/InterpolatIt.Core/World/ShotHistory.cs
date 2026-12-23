@@ -9,18 +9,26 @@ using Windows.Storage.Streams;
 namespace InterpolatIt.Core.World;
 
 /// <summary>What <see cref="ShotHistory.Save"/> has written.</summary>
-public sealed record SavedShot(int Pictures, PixelArea Film, bool WholeWindow);
+public sealed record SavedShot(int Before, int After, PixelArea Film, bool WholeWindow, bool ControlsAvoided)
+{
+    public int Pictures => Before + After + 1;
+}
 
 /// <summary>
-/// Remembers the last seconds of one window, so that a scene can be rebuilt from the whole shot when the film is
-/// paused: the sharpest picture of every <see cref="Slot"/> seconds, and the last picture before everything stood
-/// still - without the player's buttons, which appear only afterwards.
+/// Remembers the last seconds of one window, so that a scene can be rebuilt from the whole shot around a moment that
+/// the user chooses while the film plays (or after pausing it): the sharpest picture of every <see cref="Slot"/>
+/// seconds. After <see cref="Choose"/> it goes on until the pictures that follow are there too.
 /// <para>It has its own small Direct3D device and one thread, and does nothing while the window shows nothing new.</para>
 /// </summary>
 public sealed class ShotHistory : IDisposable
 {
     public const double Seconds = 30, Slot = .4;
-    public const int MostPictures = 24;
+
+    /// <summary>Pictures wanted directly before and after the chosen one. A longer shot adds a few earlier ones.</summary>
+    public const int Near = 10, Earlier = 3;
+
+    /// <summary>File numbers from here on are pictures after the chosen one, the latest first. The chosen one is the last file.</summary>
+    public const int AfterNumber = 50, ChosenNumber = 99;
 
     /// <summary>Milliseconds between two looks: no film has more than some 30 pictures a second, a window on a fast display has.</summary>
     private const int Pause = 25;
@@ -47,6 +55,9 @@ public sealed class ShotHistory : IDisposable
     private float[] _activity = [], _histogram = [];
     private double _latestTime = -1, _movingTime = -1, _slotStart = -1, _bestTime = -1, _bestSharpness, _olderTime = -1;
     private bool _hasOlder, _hasOldest;
+    private long _movedAt = long.MinValue / 2;
+    private byte[]? _chosen;
+    private double _chosenTime;
     private int _closed;
 
     public nint Window { get; }
@@ -115,6 +126,7 @@ public sealed class ShotHistory : IDisposable
         if (!first && !Moved()) return;                                   // paused: only a button or a cursor changed
 
         _movingTime = _latestTime;
+        _movedAt = Environment.TickCount64;
         Copy(_moving!);
         _steps.Add(new ShotStep(_latestTime, difference, colour));
         if (_olderTime < 0 || _latestTime - _olderTime > 1.2)             // two older pictures show where the film moves
@@ -213,30 +225,59 @@ public sealed class ShotHistory : IDisposable
         _kept.Clear();                                                   // pictures of another size do not fit together
         _steps.Clear();
         (_slotStart, _bestTime, _movingTime, _olderTime, _hasOlder, _hasOldest) = (-1, -1, -1, -1, false, false);
+        if (_chosen is not null) Problem ??= "The window changed its size.";
+    }
+
+    /// <summary>Seconds since the film last moved.</summary>
+    public double Still { get { lock (_gate) return (Environment.TickCount64 - _movedAt) / 1000.0; } }
+
+    /// <summary>
+    /// Takes this moment: the picture the film shows now, or the sharpest of the last third of a second while it plays.
+    /// </summary>
+    public bool Choose()
+    {
+        lock (_gate)
+        {
+            if (_movingTime < 0 || _moving is null) return false;
+            bool playing = Environment.TickCount64 - _movedAt < 400;
+            bool sharpest = playing && _bestTime >= 0 && _movingTime - _bestTime < .35 && _bestTime >= ShotAnalysis.ShotStart(_steps);
+            _chosen = _gpu.ReadBack(sharpest ? _best! : _moving, _width, _height);
+            _chosenTime = sharpest ? _bestTime : _movingTime;
+            if (_slotStart >= 0) EndSlot();
+            return true;
+        }
+    }
+
+    /// <summary>How many pictures after the chosen one are there, and whether no more will come because the shot has ended.</summary>
+    public (int Pictures, bool Ended) Following()
+    {
+        lock (_gate)
+        {
+            double end = ShotAnalysis.ShotAround(_steps, _chosenTime).End;
+            return (_kept.Count(picture => picture.Time > _chosenTime + .05 && picture.Time < end), !double.IsPositiveInfinity(end) || Problem is not null);
+        }
     }
 
     /// <summary>
-    /// Writes the pictures of the present shot into a folder, 00.jpg to at most 22.jpg, and the paused picture as the
-    /// last one (.png), all cut to the film. The capture goes on.
+    /// Writes the pictures of the chosen moment's shot into a folder, all cut to the film: 00.jpg and on before it,
+    /// 50.jpg and on after it (the latest first), and the chosen one as 99.png. The capture goes on.
     /// </summary>
     public SavedShot Save(string folder)
     {
-        byte[] last, older, oldest;
+        byte[] older, oldest, chosen;
         Kept[] kept;
-        ShotStep[] steps;
-        double time;
+        double time, start, end;
         int width, height;
-        bool hasOlder, hasOldest;
         lock (_gate)
         {
-            if (_latestTime < 0) throw new InvalidOperationException("The window has not shown a picture yet.");
-            (width, height, hasOlder, hasOldest) = (_width, _height, _hasOlder, _hasOldest);
-            last = _gpu.ReadBack(_movingTime >= 0 ? _moving! : _latest!, width, height);
-            older = hasOlder ? _gpu.ReadBack(_older!, width, height) : [];
-            oldest = hasOldest ? _gpu.ReadBack(_oldest!, width, height) : [];
-            time = _movingTime >= 0 ? _movingTime : _latestTime;
+            if (_chosen is null && !Choose()) throw new InvalidOperationException("The window has not shown a film yet.");
+            if (_slotStart >= 0) EndSlot();
+            (width, height, chosen, time) = (_width, _height, _chosen!, _chosenTime);
+            if (chosen.Length != width * height * 4) throw new InvalidOperationException(Problem ?? "The window changed its size.");
+            older = _hasOlder ? _gpu.ReadBack(_older!, width, height) : [];
+            oldest = _hasOldest ? _gpu.ReadBack(_oldest!, width, height) : [];
             kept = [.. _kept];
-            steps = [.. _steps];
+            (start, end) = ShotAnalysis.ShotAround(_steps, time);
         }
 
         var changed = new bool[width * height];
@@ -244,21 +285,32 @@ public sealed class ShotHistory : IDisposable
         foreach (var other in new[] { older, oldest })
         {
             if (other.Length == 0) continue;
-            ShotAnalysis.Compare(last, other, one);
+            ShotAnalysis.Compare(chosen, other, one);
             for (int i = 0; i < changed.Length; i++) changed[i] |= one[i];
         }
         PixelArea? found = ShotAnalysis.FilmArea(changed, width, height);
         var film = found ?? new PixelArea(0, 0, width, height);
+
+        var shot = kept.Where(picture => picture.Time >= start && picture.Time < end && Math.Abs(picture.Time - time) > .05 && picture.Width == width && picture.Height == height).ToArray();
+        // Who reaches for the pause button calls up the player's controls. They must not become part of the world.
+        var pictures = shot.AsParallel().AsOrdered().Select(picture => (picture.Time, Pixels: Decode(picture.Jpeg))).ToArray();
+        var lines = pictures.AsParallel().AsOrdered().Select(picture => (picture.Time, ShotAnalysis.LevelLines(picture.Pixels, width, film))).Append((time, ShotAnalysis.LevelLines(chosen, width, film))).ToArray();
+        int best = ShotAnalysis.WithoutControls(lines, lines.Length - 1);
+        bool avoided = best < pictures.Length;
+        if (avoided) (time, chosen) = pictures[best];
+        film = ShotAnalysis.WithoutBlackEdges(chosen, width, film);
         film = film with { Width = film.Width & ~1, Height = film.Height & ~1 };
 
-        double start = ShotAnalysis.ShotStart(steps);
-        var shot = kept.Where(picture => picture.Time >= start && picture.Time < time - Slot / 2 && picture.Width == width && picture.Height == height).ToArray();
+        var before = pictures.Where(picture => picture.Time < time - .05).ToArray();
+        var after = pictures.Where(picture => picture.Time > time + .05).Take(Near).Reverse().ToArray();
+        int early = Math.Max(0, before.Length - Near);
+        before = [.. ShotAnalysis.Spread(early, Math.Min(early, Earlier)).Select(i => before[i]), .. before.Skip(early)];
         Directory.CreateDirectory(folder);
-        int number = 0;
-        foreach (int i in ShotAnalysis.Spread(shot.Length, MostPictures - 1))
-            File.WriteAllBytes(Path.Combine(folder, $"{number++:00}.jpg"), Crop(shot[i].Jpeg, film));
-        File.WriteAllBytes(Path.Combine(folder, $"{number++:00}.png"), Encode(Cut(last, width, film), film.Width, film.Height, png: true));
-        return new SavedShot(number, film, found is null);
+        void Write(byte[] pixels, int number, bool png) => File.WriteAllBytes(Path.Combine(folder, $"{number:00}.{(png ? "png" : "jpg")}"), Encode(Cut(pixels, width, film), film.Width, film.Height, png));
+        Parallel.For(0, before.Length, i => Write(before[i].Pixels, i, png: false));
+        Parallel.For(0, after.Length, i => Write(after[i].Pixels, AfterNumber + i, png: false));
+        Write(chosen, ChosenNumber, png: true);
+        return new SavedShot(before.Length, after.Length, film, found is null, avoided);
     }
 
     private static byte[] Cut(byte[] bgra, int width, PixelArea area)
@@ -281,16 +333,14 @@ public sealed class ShotHistory : IDisposable
         return Bytes(stream);
     }
 
-    private static byte[] Crop(byte[] jpeg, PixelArea area)
+    private static byte[] Decode(byte[] jpeg)
     {
         using var source = new InMemoryRandomAccessStream();
         source.AsStreamForWrite().Write(jpeg);
         source.Seek(0);
         var decoder = BitmapDecoder.CreateAsync(source).AsTask().GetAwaiter().GetResult();
-        var part = new BitmapTransform { Bounds = new BitmapBounds { X = (uint)area.X, Y = (uint)area.Y, Width = (uint)area.Width, Height = (uint)area.Height } };
-        var pixels = decoder.GetPixelDataAsync(BitmapPixelFormat.Bgra8, BitmapAlphaMode.Ignore, part, ExifOrientationMode.IgnoreExifOrientation, ColorManagementMode.DoNotColorManage)
+        return decoder.GetPixelDataAsync(BitmapPixelFormat.Bgra8, BitmapAlphaMode.Ignore, new BitmapTransform(), ExifOrientationMode.IgnoreExifOrientation, ColorManagementMode.DoNotColorManage)
             .AsTask().GetAwaiter().GetResult().DetachPixelData();
-        return Encode(pixels, area.Width, area.Height, png: false);
     }
 
     private static byte[] Bytes(InMemoryRandomAccessStream stream)

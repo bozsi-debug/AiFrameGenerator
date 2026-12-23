@@ -21,6 +21,17 @@ internal sealed class WorldMaker(WorldKit kit)
         catch (Exception error) when (error is IOException or Win32Exception or UnauthorizedAccessException) { return null; }
     }
 
+    /// <summary>Runs the builder's own Python for the setup, with no settings of another Python on this computer.</summary>
+    public async Task<int> PythonAsync(string[] arguments, CancellationToken cancel)
+    {
+        using var job = new ProcessJob();
+        using var process = job.Start(kit.Python, kit.Root, ["-E", "-s", .. arguments[..2], "--isolated", .. arguments[2..]]);
+        try { process.PriorityClass = ProcessPriorityClass.BelowNormal; }
+        catch (Exception error) when (error is Win32Exception or InvalidOperationException) { }
+        await process.WaitForExitAsync(cancel);
+        return process.ExitCode;
+    }
+
     /// <summary>Builds a world from the pictures in <see cref="WorldKit.PicturesOf"/>. Nothing but the finished world is kept.</summary>
     public async Task<WorldReport> MakeAsync(string name, string title, IProgress<WorldReport> progress, CancellationToken cancel)
     {

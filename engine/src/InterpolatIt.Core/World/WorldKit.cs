@@ -65,8 +65,11 @@ public sealed partial class WorldKit(string root)
     public string Python => new[] { Path.Combine(Root, "python", "python.exe"), Path.Combine(Root, "venv", "Scripts", "python.exe") }
         .FirstOrDefault(File.Exists) ?? Path.Combine(Root, "python", "python.exe");
 
+    /// <summary>What has to be downloaded; comes with the program. Null in the edition without Enter World.</summary>
+    public WorldFiles? Files { get; init; }
+
     /// <summary>Its large parts are there: Python and the networks.</summary>
-    public bool Prepared => File.Exists(Python) && Directory.Exists(Path.Combine(Root, "models"));
+    public bool Prepared => Files is null ? File.Exists(Python) && Directory.Exists(Path.Combine(Root, "models")) : WorldSetup.IsComplete(Root, Files);
     public bool Installed => Prepared && File.Exists(Script) && File.Exists(Path.Combine(Viewer, "index.html"));
 
     /// <summary>Strong enough to build a world in minutes: an RTX card with 8 GB, and 16 GB of memory.</summary>
