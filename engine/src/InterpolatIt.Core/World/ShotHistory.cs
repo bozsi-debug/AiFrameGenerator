@@ -63,7 +63,7 @@ public sealed class ShotHistory : IDisposable
     private double _frameTime = -1, _stood, _latestTime = -1, _movingTime = -1, _slotStart = -1, _bestTime = -1, _bestSharpness, _olderTime = -1;
     private bool _hasOlder, _hasOldest;
     private long _movedAt = long.MinValue / 2;
-    private byte[]? _chosen;
+    private byte[]? _chosen, _plain, _paused;
     private double _chosenTime;
     private int _closed;
 
@@ -258,6 +258,8 @@ public sealed class ShotHistory : IDisposable
                 (_chosen, _chosenTime) = (Decode(before.Jpeg), before.Time);
             else
                 (_chosen, _chosenTime) = (_gpu.ReadBack(sharpest ? _best! : _moving, _width, _height), sharpest ? _bestTime : _movingTime);
+            // While the film stands still, all that is new in the window was drawn by the player.
+            (_plain, _paused) = playing ? (null, null) : (_chosen, _gpu.ReadBack(_latest!, _width, _height));
             if (_slotStart >= 0) EndSlot();
             return true;
         }
@@ -282,6 +284,7 @@ public sealed class ShotHistory : IDisposable
     public SavedShot Save(string folder)
     {
         byte[] older, oldest, chosen;
+        byte[]? plain, paused;
         Kept[] kept;
         double time, start, end;
         int width, height;
@@ -289,7 +292,7 @@ public sealed class ShotHistory : IDisposable
         {
             if (_chosen is null && !Choose()) throw new InvalidOperationException("The window has not shown a film yet.");
             if (_slotStart >= 0) EndSlot();
-            (width, height, chosen, time) = (_width, _height, _chosen!, _chosenTime);
+            (width, height, chosen, time, plain, paused) = (_width, _height, _chosen!, _chosenTime, _plain, _paused);
             if (chosen.Length != width * height * 4) throw new InvalidOperationException(Problem ?? "The window changed its size.");
             older = _hasOlder ? _gpu.ReadBack(_older!, width, height) : [];
             oldest = _hasOldest ? _gpu.ReadBack(_oldest!, width, height) : [];
@@ -311,6 +314,8 @@ public sealed class ShotHistory : IDisposable
         var shot = kept.Where(picture => picture.Time >= start && picture.Time < end && Math.Abs(picture.Time - time) > .05 && picture.Width == width && picture.Height == height).ToArray();
         // Who reaches for the pause button calls up the player's controls. They must not become part of the world.
         // Only a few are unpacked at a time: one picture of a large window has 20 MB and more.
+        if (plain is not null && paused is not null && paused.Length == plain.Length)
+            shot = [.. shot.AsParallel().AsOrdered().WithDegreeOfParallelism(AtOnce).Where(picture => picture.Time < time || !ShotAnalysis.ShowsControls(Decode(picture.Jpeg), plain, paused, width, film))];
         var lines = shot.AsParallel().AsOrdered().WithDegreeOfParallelism(AtOnce).Select(picture => (picture.Time, ShotAnalysis.LevelLines(Decode(picture.Jpeg), width, film)))
             .Append((time, ShotAnalysis.LevelLines(chosen, width, film))).ToArray();
         int best = ShotAnalysis.WithoutControls(lines, lines.Length - 1);

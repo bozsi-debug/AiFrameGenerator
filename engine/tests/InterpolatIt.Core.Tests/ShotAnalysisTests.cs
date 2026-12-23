@@ -126,6 +126,26 @@ public sealed class ShotAnalysisTests
     }
 
     [Fact]
+    public void What_the_player_draws_over_a_paused_film_is_recognised_when_it_goes_on()
+    {
+        var film = new PixelArea(0, 0, Width, Height);
+        byte[] Controls(byte[] picture)                                     // a dark, half transparent bar and a button
+        {
+            var drawn = picture.ToArray();
+            for (int y = 0; y < Height; y++)
+                for (int x = 0; x < Width; x++)
+                    for (int c = 0, p = (y * Width + x) * 4; c < 3; c++)
+                        if (y >= 78) drawn[p + c] = (byte)(drawn[p + c] * .2);
+                        else if (x is > 70 and < 90 && y is > 35 and < 55) drawn[p + c] = 250;
+            return drawn;
+        }
+        byte[] plain = Window(film, 0), paused = Controls(plain), later = Window(film, 7);
+        Assert.False(ShotAnalysis.ShowsControls(later, plain, paused, Width, film));
+        Assert.True(ShotAnalysis.ShowsControls(Controls(later), plain, paused, Width, film));
+        Assert.False(ShotAnalysis.ShowsControls(Controls(later), plain, plain, Width, film));               // nothing was drawn
+    }
+
+    [Fact]
     public void Black_borders_of_the_video_are_cut_off()
     {
         var picture = Window(new PixelArea(0, 0, Width, Height), 0);

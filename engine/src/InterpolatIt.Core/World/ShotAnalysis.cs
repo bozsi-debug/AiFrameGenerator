@@ -141,6 +141,25 @@ public static class ShotAnalysis
     }
 
     /// <summary>
+    /// Whether a picture still shows what the player drew over the film while it was paused: its buttons, its bar, a
+    /// shade. plain: the film's last picture before the pause, paused: the same moment with everything the player added.
+    /// </summary>
+    public static bool ShowsControls(ReadOnlySpan<byte> picture, ReadOnlySpan<byte> plain, ReadOnlySpan<byte> paused, int width, PixelArea area)
+    {
+        const int Drawn = 14, Same = 10;
+        static int Apart(ReadOnlySpan<byte> a, ReadOnlySpan<byte> b, int p) => Math.Max(Math.Abs(a[p] - b[p]), Math.Max(Math.Abs(a[p + 1] - b[p + 1]), Math.Abs(a[p + 2] - b[p + 2])));
+        int drawn = 0, there = 0;
+        for (int y = area.Y; y < area.Y + area.Height; y += 2)
+            for (int x = area.X, p = (y * width + area.X) * 4; x < area.X + area.Width; x += 2, p += 8)
+            {
+                if (Apart(paused, plain, p) <= Drawn) continue;
+                drawn++;
+                if (Apart(picture, paused, p) <= Same) there++;
+            }
+        return drawn > area.Width * area.Height / 4000 && there > drawn / 2;                // more than a mouse pointer
+    }
+
+    /// <summary>
     /// The pictures that show no controls of the player. All of them when that would leave less than half: then the
     /// lines belong to the film and move with the camera.
     /// </summary>
