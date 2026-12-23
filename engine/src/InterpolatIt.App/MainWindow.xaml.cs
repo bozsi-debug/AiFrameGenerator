@@ -112,6 +112,7 @@ public partial class MainWindow : Window
         ApplyHardware();
         RefreshWindows();
         ShowModelNote();
+        PrepareWorld();
         _timer = new DispatcherTimer(TimeSpan.FromMilliseconds(350), DispatcherPriority.Background,
             (_, _) => RefreshStatus(), Dispatcher);
         _ready = true;
@@ -129,6 +130,7 @@ public partial class MainWindow : Window
             _hotkeyInUse = true;
             HotkeyText.Text = Loc.T("hotkey.inUse");
         }
+        if (WorldOffered) _hotkeys.Register(HotkeyService.Control | HotkeyService.Alt, WorldKey, MakeWorldByKey);
         if (_startup.Benchmark is not null)
             Dispatcher.BeginInvoke(() =>
             {
@@ -434,6 +436,7 @@ public partial class MainWindow : Window
         _settings.SharpeningStrength = (int)Math.Round(SharpenSlider.Value);
         _settings.ShowFps = HudSwitch.IsChecked == true;
         _settings.FpsCorner = SelectedCorner;
+        _settings.EnterWorld = WorldOffered ? WorldSwitch.IsChecked == true : _settings.EnterWorld;
         _settings.Theme = Themes.Current.Key;
         _settings.Language = Loc.Instance.Language;
         RememberSize();
@@ -647,6 +650,7 @@ public partial class MainWindow : Window
         HotkeyText.Text = Loc.T(_hotkeyInUse ? "hotkey.inUse" : "hotkey.toggles");
         SetControls(_controlsActive, _controlsBusy);
         if (_session is null && _transition.IsCompleted) ShowIdle(_idleDetail);
+        ShowWorld();
         RefreshStatus();
     }
 
@@ -655,6 +659,7 @@ public partial class MainWindow : Window
         DateTime now = DateTime.UtcNow;
         _gpu.Refresh();
         ShowSystem(now);
+        FollowWindow();
         GpuText.Text = !_gpu.Available ? Loc.T("gpu.nvidiaOnly") : $"GPU {_gpu.Usage}  ·  {_gpu.Temperature}  ·  VRAM {_gpu.Memory}";
         if (_session is { } session)
         {
@@ -770,6 +775,7 @@ public partial class MainWindow : Window
 
     private async Task FinishAsync()
     {
+        await EndWorldAsync();
         await _transition;
         await StopAsync();
     }

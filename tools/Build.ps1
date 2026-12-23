@@ -40,6 +40,7 @@ Copy-Item -LiteralPath (Join-Path $work 'dotnet/ThirdPartyNotices.txt') -Destina
 $winml = Join-Path $env:NUGET_PACKAGES 'microsoft.windows.ai.machinelearning/2.5.96'
 Copy-Item -LiteralPath (Join-Path $winml 'license.txt') -Destination (Join-Path $notices 'Windows-ML-Runtime-license.txt')
 Copy-Item -LiteralPath (Join-Path $winml 'ThirdPartyNotices.txt') -Destination (Join-Path $notices 'Windows-ML-Runtime-ThirdPartyNotices.txt')
+Copy-Item -LiteralPath (Join-Path $env:NUGET_PACKAGES 'microsoft.web.webview2/1.0.4402.50/LICENSE.txt') -Destination (Join-Path $notices 'WebView2-LICENSE.txt')
 
 $manifest = Join-Path $root 'src/app.manifest'
 # The same icon as the application's windows (drawn by engine/tools/make-icon.ps1), for Explorer and the taskbar.

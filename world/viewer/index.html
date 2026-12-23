@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<title>Enter World – 4. próba</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #0b0d11; color: #e8eaee; font: 15px/1.5 "Segoe UI", system-ui, sans-serif; overflow: hidden; }
+  canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+  #menu { position: fixed; inset: 0; display: grid; place-items: center; background: rgba(8, 10, 14, .55); }
+  #menu.off, #hud.off { display: none; }
+  .box { background: #151920; border: 1px solid #2a313d; border-radius: 10px; padding: 24px 28px; width: min(560px, 90vw); }
+  h1 { font-size: 21px; margin: 0 0 4px; } h1 + .scenes[hidden] + button { margin-top: 12px; }
+  p { margin: 0 0 14px; color: #a9b1bf; }
+  .scenes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 16px; }
+  button { font: inherit; color: inherit; background: #212836; border: 1px solid #343e50; border-radius: 7px; padding: 9px 12px; text-align: left; cursor: pointer; }
+  button:hover, button:focus-visible { background: #2c3649; outline: none; border-color: #6d8fd6; }
+  button:disabled { opacity: .5; cursor: default; } [hidden] { display: none !important; }
+  button.on { border-color: #6d8fd6; background: #26324a; }
+  #leave { width: 100%; text-align: center; margin-top: 8px; }
+  #go { width: 100%; text-align: center; background: #3867c8; border-color: #3867c8; font-weight: 600; }
+  dl { display: grid; grid-template-columns: auto 1fr; gap: 2px 14px; margin: 16px 0 0; color: #a9b1bf; font-size: 14px; }
+  dt { color: #e8eaee; } dd { margin: 0; }
+  #hud { position: fixed; left: 14px; bottom: 12px; font-size: 13px; color: #cdd3de; text-shadow: 0 1px 3px #000; pointer-events: none; white-space: pre; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud" class="off"></div>
+<div id="menu"><div class="box">
+  <h1>Enter World – 4. próba</h1>
+  <p id="lead">Válassz egy megállított jelenetet, aztán lépj be.</p>
+  <div class="scenes" id="scenes"></div>
+  <button id="go" data-t="enter">Belépés</button>
+  <button id="leave" data-t="leave" hidden>Vissza a filmhez</button>
+  <dl>
+    <dt>W A S D</dt><dd data-t="walk">mozgás</dd><dt data-t="mouse">Egér</dt><dd data-t="look">körülnézés</dd><dt>Space</dt><dd data-t="jump">ugrás</dd><dt>Shift</dt><dd data-t="run">futás</dd>
+    <dt>R</dt><dd data-t="back">vissza a film nézőpontjába</dd><dt>F</dt><dd data-t="fly">szabad repülés (E fel, Q le)</dd><dt>G</dt><dd data-t="people">szereplők ki / be</dd><dt>Esc</dt><dd data-t="menu">kilépés ebbe a menübe</dd>
+  </dl>
+</div></div>
+<script>
+'use strict';
+const $ = id => document.getElementById(id), canvas = $('c'), TEST = location.hash.includes('test');
+const gl = canvas.getContext('webgl2', { antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: TEST });
+const aniso = gl.getExtension('EXT_texture_filter_anisotropic'), scenes = []; let cur = null, LIST = [];
+function addScene(s) { const o = scenes.find(x => x.name === s.name); if (o) Object.assign(o, s, { title: o.title || s.title }); else scenes.push(s); }
+const script = src => new Promise((ok, no) => { const e = document.createElement('script'); e.src = src; e.onload = ok; e.onerror = () => no(Error(src)); document.body.append(e); });
+async function fetched(s) { if (!s.film && !s.have) await script(`levels/${s.name}.js`); s.have = true; return s; }
+const bytes = s => Uint8Array.from(atob(s), c => c.charCodeAt(0)), PI = Math.PI;
+function shader(type, src) { const s = gl.createShader(type); gl.shaderSource(s, '#version 300 es\nprecision highp float;\n' + src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(s) + src); return s; }
+function program(vs, fs, names) { const p = gl.createProgram(); gl.attachShader(p, shader(gl.VERTEX_SHADER, vs)); gl.attachShader(p, shader(gl.FRAGMENT_SHADER, fs)); gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(p)); const u = { p }; for (const n of [...names, 'lift']) u[n] = gl.getUniformLocation(p, n); return u; }
+// World axes: x right, y up, z towards the viewer; metres; the film camera is at 0 and the floor at y = -height.
+// Film grain; `lift` below 1 brightens dark films a little while walking, as eyes get used to the dark.
+const GRAIN = `uniform float seed, lift; vec3 grain(vec3 c){ if(lift>0.) c=pow(max(c,0.),vec3(lift)); vec2 q=gl_FragCoord.xy+seed; float n=fract(sin(dot(q,vec2(12.9898,78.233)))*43758.5453)+fract(sin(dot(q,vec2(39.346,11.135)))*24634.6345)-1.; return c+n*(.006+.011*sqrt(max(dot(c,vec3(.33)),0.))); }`;
+// How strongly a polished floor mirrors: little when looked at from above, much at a flat angle.
+const SHINE = `uniform vec3 eye; float shine(vec3 at, float floorY){ vec3 q=vec3(at.x,2.*floorY-at.y,at.z)-eye; float c=abs(q.y)/max(length(q),1e-4); return .08+.92*pow(1.-c,3.); }`;
+// A film shows walls from afar; from near they need fine structure. Soft noise in three sizes (metres), each fading out before it is finer than a pixel.
+const FINE = `float h3(vec3 p){ p=fract(p*.3183099+vec3(.1,.2,.3)); p*=17.; return fract(p.x*p.y*p.z*(p.x+p.y+p.z)); }
+  float n3(vec3 x){ vec3 i=floor(x), f=fract(x); f=f*f*(3.-2.*f); return mix(mix(mix(h3(i),h3(i+vec3(1,0,0)),f.x),mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x),f.y),mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x),f.y),f.z); }
+  vec3 fine(vec3 c, vec3 at, float much){ float px=length(fwidth(at)), s=0.; for(int k=0;k<3;k++){ float q=k==0?22.:k==1?75.:240.; s+=(n3(at*q+7.*float(k))-.5)*smoothstep(.7,.15,px*q)*(k==0?.5:k==1?.8:1.); } return c*(1.+much*s); }`;
+// The mirrored room in the floor, in true light: sharp where things stand on it, softer the higher the mirrored thing is; an uneven surface breaks it up.
+const MIRROR = `uniform sampler2D mir; uniform vec2 px; uniform float gloss, rough, ref, wave, zoom;
+  vec3 mirrored(vec3 at, float floorY){ vec2 q=gl_FragCoord.xy*px; float d=max(distance(at,eye),.3), h=8.*textureLod(mir,q,3.).a, soft=clamp(h/1.4,.08,1.5), r=min(rough*2.*zoom*soft,60.), k=min(gloss*shine(at,floorY)/ref,max(gloss,1.));
+    if(wave>0.){ float fade=smoothstep(.5,.1,length(fwidth(at.xz))*9.), t=(n3(at*vec3(5.,1.,5.))-.5)+.6*fade*(n3(at*vec3(19.,1.,19.)+3.)-.5), t2=(n3(at*vec3(5.,1.,5.)+31.)-.5)+.6*fade*(n3(at*vec3(19.,1.,19.)+57.)-.5); q+=vec2(t2*.3,t)*wave*.035*zoom*soft*px; }
+    float a=6.2832*fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453), lod=max(0.,log2(max(r*.2,1.))); vec3 c=vec3(0.);
+    for(int i=0;i<14;i++){ float f=float(i), e=sqrt((f+.5)/14.); vec2 v=vec2(cos(a+f*2.39996)*.4,sin(a+f*2.39996)*1.2)*e*r; c+=textureLod(mir,q+v*px,lod).rgb; }
+    return c/14.*k; }`;
+const ROOM = program(`layout(location=0) in vec3 p; layout(location=1) in vec2 t; uniform mat4 m; uniform float flip, floorY; out vec2 uv; out vec3 at; void main(){ vec3 q=p; if(flip>.5) q.y=2.*floorY-p.y; gl_Position=m*vec4(q,1.); uv=t; at=p; }`,
+  GRAIN + SHINE + FINE + MIRROR + `in vec2 uv; in vec3 at; uniform sampler2D s, dark; uniform float ground, half_, flip, floorY; out vec4 o; void main(){ float on=1.; vec3 c=flip>.5?texture(s,uv,2.2).rgb:texture(s,uv).rgb; if(ground>.5){ vec2 q=at.xz/(2.*abs(half_))+.5; if(all(lessThan(abs(q-.5),vec2(.5)))){ vec2 k=texture(dark,q).rg; on=k.g; if(half_>0.) c*=1.-k.r; } }
+    if(flip>.5){ o=vec4(pow(c,vec3(2.2)),(at.y-floorY)/8.); return; } c=fine(c,at,ground>.5?.07:.11);
+    if(ground>.5&&gloss>0.){ float here=dot(texture(s,uv).rgb,vec3(1.)), round_=dot(texture(s,uv,5.).rgb,vec3(1.)); c=pow(pow(max(c,0.),vec3(2.2))+on*mirrored(at,floorY)*mix(1.,clamp(1.9-here/max(round_,.01),.25,1.25),min(1.,wave*1.5)),vec3(1./2.2)); }
+    o=vec4(grain(c),1.); }`, ['m', 'eye', 'flip', 'floorY', 's', 'dark', 'ground', 'half_', 'seed', 'mir', 'px', 'gloss', 'rough', 'ref', 'wave', 'zoom']);
+const BODY = program(`layout(location=0) in vec3 p; layout(location=1) in vec2 t; layout(location=2) in vec4 c; layout(location=3) in vec4 a; layout(location=4) in vec4 b; uniform mat4 m; uniform float flip, floorY; out vec2 uv; out vec4 col, wa, wb; out vec3 at; void main(){ vec3 q=p; if(flip>.5) q.y=2.*floorY-p.y; gl_Position=m*vec4(q,1.); uv=t; col=c; wa=a; wb=b; at=p; }`,
+  GRAIN + 'uniform vec3 eye;' + `precision highp sampler2DArray; in vec2 uv; in vec4 col, wa, wb; in vec3 at; uniform sampler2D s; uniform sampler2DArray sides; uniform vec4 maps[16]; uniform int n; uniform float flip, floorY; out vec4 o;
+  void main(){ float w[8]=float[8](wa.x,wa.y,wa.z,wa.w,wb.x,wb.y,wb.z,wb.w), tot=0.; vec3 g=vec3(0.); vec4 P=vec4(at,1.); vec2 dx=dFdx(uv), dy=dFdy(uv);
+    for(int i=0;i<n;i++){ vec2 u=vec2(dot(maps[2*i],P),dot(maps[2*i+1],P)); g+=w[i]*texture(sides,vec3(u,float(i))).rgb; tot+=w[i]; }
+    vec3 c=mix(col.rgb,g/max(tot,1e-4),clamp(tot*4.,0.,1.)); float away=dot(normalize(at-eye),normalize(at)), mine=mix(col.a,wb.w,smoothstep(.93,.995,away)); c=mix(textureGrad(s,uv,dx,dy).rgb,c,smoothstep(0.,1.,mine));
+    o=flip>.5?vec4(pow(max(c,0.),vec3(2.2)),(at.y-floorY)/8.):vec4(grain(c),1.); }`, ['m', 'eye', 's', 'sides', 'maps', 'n', 'flip', 'floorY', 'seed']);
+// Open air. The far picture (sky and distance) goes along with the walker; the ground is a relief with its own picture; houses, trees and fences are pieces with an outline.
+const AROUND = `uniform float up, down; vec2 round_(vec3 d){ return vec2(atan(d.x,-d.z)/6.2831853+.5, (up-degrees(atan(d.y,length(d.xz))))/(up+down)); }
+  vec4 far_(sampler2D t, vec3 d){ vec2 q=round_(d), a=vec2(q.x,q.y), b=vec2(fract(q.x+.5),q.y); vec2 dx=dFdx(a), dy=dFdy(a), ex=dFdx(b), ey=dFdy(b); if(dot(dx,dx)+dot(dy,dy)>dot(ex,ex)+dot(ey,ey)){ dx=ex; dy=ey; } return textureGrad(t,vec2(a.x,clamp(a.y,.002,.998)),dx,dy); }`;
+const SKY = program(`uniform vec2 s, c; uniform mat3 r; out vec3 d; void main(){ vec2 q=vec2((gl_VertexID<<1)&2, gl_VertexID&2)*2.-1.; d=r*vec3((q-c)/s,-1.); gl_Position=vec4(q,0.,1.); }`, GRAIN + AROUND + `in vec3 d; uniform sampler2D dome; out vec4 o; void main(){ o=vec4(grain(far_(dome,d).rgb),1.); }`, ['s', 'c', 'r', 'dome', 'up', 'down', 'seed']);
+const LAND = program(`layout(location=0) in vec3 p; uniform mat4 m; out vec3 at; void main(){ gl_Position=m*vec4(p,1.); at=p; }`, GRAIN + FINE + AROUND + `in vec3 at; uniform vec3 eye; uniform sampler2D dome, near, wide, seen, dark; uniform float nearR, reach, half_; out vec4 o;
+  void main(){ float r=length(at.xz), e=max(abs(at.x),abs(at.z)); vec2 a=at.xz*vec2(1.,-1.); vec3 w=texture(wide,a/(2.*reach)+.5).rgb, n=texture(near,a/(2.*nearR)+.5).rgb; float k=texture(seen,a/(2.*reach)+.5).r, px=length(fwidth(at.xz)); vec3 f=far_(dome,at).rgb; w=mix(w,f,smoothstep(.4,.95,k)); vec3 c=mix(n,w,smoothstep(nearR*.72,nearR*.97,e)); c=fine(c,at,.16);
+    vec2 q=at.xz/(2.*abs(half_))+.5; if(half_>0.&&all(lessThan(abs(q-.5),vec2(.5)))) c*=1.-texture(dark,q).r; o=vec4(grain(c),smoothstep(reach*.98,reach*.8,r)); }`, ['m', 'eye', 'dome', 'near', 'wide', 'seen', 'dark', 'nearR', 'reach', 'half_', 'up', 'down', 'seed']);
+const CARD = program(`layout(location=0) in vec3 p; layout(location=1) in vec2 t; uniform mat4 m; uniform vec3 axis, eye; out vec2 uv; out vec3 at; void main(){ vec3 q=p; if(axis.z>.5){ vec2 o=p.xz-axis.xy, a=normalize(axis.xy), b=normalize(axis.xy-eye.xz+1e-5); q.xz=axis.xy+vec2(-b.y,b.x)*dot(o,vec2(-a.y,a.x))+b*dot(o,a); } gl_Position=m*vec4(q,1.); uv=t; at=p; }`, GRAIN + FINE + `in vec2 uv; in vec3 at; uniform sampler2D s; uniform float solid; out vec4 o; void main(){ vec4 c=texture(s,uv); float a=clamp((c.a-.5)/max(fwidth(c.a),.02)+.5,0.,1.); if(a<.02) discard; o=vec4(grain(fine(c.rgb,at,.12)),a); }`, ['m', 's', 'seed', 'solid', 'axis', 'eye']);
+// Grass near the walker: tufts on a grid that goes along with the walker; every tuft always stands at the same place of the world and takes its colour from the ground under it.
+const BLADES = program(`layout(location=0) in vec4 p; uniform mat4 m; uniform vec3 eye; uniform highp sampler2D near, relief, kind; uniform float nearR, reach, low, much; out vec3 col; out float fog; float h2(vec2 q){ return fract(sin(dot(q,vec2(127.1,311.7)))*43758.5453); }
+  void main(){ const float S=.085; int n=230; ivec2 g=ivec2(gl_InstanceID%n,gl_InstanceID/n)-n/2; vec2 c=floor(eye.xz/S)+vec2(g), at=(c+vec2(h2(c),h2(c+7.3)))*S; float d=distance(at,eye.xz); vec2 uv=at*vec2(1.,-1.); float k=textureLod(kind,uv/(2.*reach)+.5,0.).r, tall=mix(.02,.075,h2(c+3.1))*smoothstep(.45,.85,k)*smoothstep(9.,5.,d)*much; float y=low-textureLod(relief,(uv+reach)/(2.*reach)*(float(textureSize(relief,0).x)-1.)/float(textureSize(relief,0).x)+.5/float(textureSize(relief,0).x),0.).r;
+    float a=6.2832*h2(c+11.7)+p.w*2.4; vec2 dir=vec2(cos(a),sin(a)); vec3 q=vec3(at.x,y,at.y); q.xz+=dir*p.x*.5+vec2(-dir.y,dir.x)*p.z*(.6+h2(c+5.))*tall; q.y+=p.y*tall-.003; vec3 b=textureLod(near,uv/(2.*nearR)+.5,2.).rgb; col=b*mix(.62,1.28,p.y)*(.85+.3*h2(c+1.9)); col.g*=1.03; fog=1.; gl_Position=tall<.004||max(abs(at.x),abs(at.y))>nearR*.95?vec4(2.,2.,2.,1.):m*vec4(q,1.); }`,
+  GRAIN + `in vec3 col; in float fog; out vec4 o; void main(){ o=vec4(grain(col),1.); }`, ['m', 'eye', 'near', 'relief', 'kind', 'nearR', 'reach', 'low', 'much', 'seed']);
+// Trees and bushes near enough to walk around: small pictures of their own leaves, spread through the depth of the crown, each turned to the viewer.
+const LEAF = program(`layout(location=0) in vec4 c; layout(location=1) in vec4 t; layout(location=2) in float l; uniform mat4 m; uniform vec3 eye; out vec2 uv, q; out float near, light; void main(){ q=vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.; vec3 f=normalize(eye-c.xyz+1e-4), r=normalize(cross(vec3(0.,1.,0.),f)+vec3(1e-4,0.,0.)), u=cross(f,r); gl_Position=m*vec4(c.xyz+(r*q.x+u*q.y)*c.w,1.); uv=t.xy+vec2(q.x,-q.y)*t.zw; near=distance(eye,c.xyz); light=l; }`,
+  GRAIN + `in vec2 uv, q; in float near, light; uniform sampler2D s; out vec4 o; void main(){ vec4 c=texture(s,uv); float e=length(q)+.22*(dot(c.rgb,vec3(.6))-.3)+.1*sin(q.x*9.+uv.y*300.)*sin(q.y*11.+uv.x*300.), a=clamp((c.a-.5)/max(fwidth(c.a),.02)+.5,0.,1.)*smoothstep(1.,.78,e)*smoothstep(.2,.6,near); if(a<.02) discard; o=vec4(grain(c.rgb*light),a); }`, ['m', 's', 'seed', 'eye']);
+let blades = null;
+function tuft() {                                              // seven bent blades: x across, y up, z the way they lean, w which blade
+  if (blades) return blades; const V = [], I = []; for (let k = 0; k < 7; k++) { const w = .006, l = .3+.5*(k%3)/2, o = (k-3)*.012, h = .65+.35*((k*5)%7)/6, b = V.length/4; for (const [x, y] of [[-1, 0], [1, 0], [-.7, .5], [.7, .5], [0, 1]]) V.push(o+x*w, y*h, l*y*y, k); I.push(b, b+1, b+2, b+2, b+1, b+3, b+2, b+3, b+4); }
+  const vao = gl.createVertexArray(); gl.bindVertexArray(vao); attr(0, 4, gl.FLOAT, false, new Float32Array(V)); buffer(gl.ELEMENT_ARRAY_BUFFER, new Uint32Array(I)); return blades = { vao, n: I.length };
+}
+let mirror = null;
+function mirrorOf(w, h) {
+  if (mirror && mirror.w === w && mirror.h === h) return mirror; if (mirror) { gl.deleteTexture(mirror.t); gl.deleteRenderbuffer(mirror.d); gl.deleteFramebuffer(mirror.f); }
+  const t = gl.createTexture(), d = gl.createRenderbuffer(), f = gl.createFramebuffer(); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, t); gl.texStorage2D(gl.TEXTURE_2D, 7, gl.getExtension('EXT_color_buffer_float') ? gl.RGBA16F : gl.RGBA8, w, h); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  gl.bindRenderbuffer(gl.RENDERBUFFER, d); gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, w, h); gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, d); gl.bindFramebuffer(gl.FRAMEBUFFER, null); return mirror = { w, h, t, d, f };
+}
+// Seen from the film camera's direction a body wears the film wherever the film shows it (wb.w: what it does not show); from other sides only where the film looked at it squarely.
+// The film frame itself, seen in its own direction: at the film camera's place the picture is exactly the film.
+const FILM = program(`uniform vec2 s, c; uniform mat3 r; out vec3 d; void main(){ vec2 q=vec2((gl_VertexID<<1)&2, gl_VertexID&2)*2.-1.; d=r*vec3((q-c)/s,-1.); gl_Position=vec4(q,0.,1.); }`, `in vec3 d; uniform sampler2D film; uniform vec4 K; uniform float a; out vec4 o; void main(){ if(d.z<=0.) discard; vec2 f=d.xy/d.z*K.xy+K.zw, e=min(f,1.-f); o=vec4(texture(film,f).rgb, a*smoothstep(0.,.012,min(e.x,e.y))); }`, ['s', 'c', 'r', 'film', 'K', 'a']);
+
+function buffer(kind, data) { const b = gl.createBuffer(); gl.bindBuffer(kind, b); gl.bufferData(kind, data, gl.STATIC_DRAW); }
+function attr(i, n, type, norm, data) { buffer(gl.ARRAY_BUFFER, data); gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, type, norm, 0, 0); }
+async function texture(b64, wrap) {
+  const img = await createImageBitmap(new Blob([bytes(b64)], { type: 'image/jpeg' })), t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img); gl.generateMipmap(gl.TEXTURE_2D); img.close();
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, wrap ? gl.REPEAT : gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); if (aniso) gl.texParameterf(gl.TEXTURE_2D, aniso.TEXTURE_MAX_ANISOTROPY_EXT, 16); return t;
+}
+async function lifted(b64) {                                   // 1 for ordinary films, down to 0.72 for very dark ones
+  const a = await createImageBitmap(new Blob([bytes(b64)], { type: 'image/jpeg' })), k = new OffscreenCanvas(48, 27).getContext('2d', { willReadFrequently: true }); k.imageSmoothingQuality = 'high'; k.drawImage(a, 0, 0, 48, 27); a.close(); const p = k.getImageData(0, 0, 48, 27).data; let t = 0; for (let i = 0; i < p.length; i += 4) t += p[i]+p[i+1]+p[i+2];
+  return Math.max(.72, Math.min(1, Math.log(.28)/Math.log(Math.max(.01, Math.min(.9, t/(48*27*765))))));
+}
+async function cutout(color, alpha) {                         // colours and outline are two pictures; together one texture
+  const [a, b] = await Promise.all([color, alpha].map(q => createImageBitmap(new Blob([bytes(q)], { type: 'image/jpeg' }), { premultiplyAlpha: 'none' }))), w = a.width, h = a.height, k = new OffscreenCanvas(w, h).getContext('2d', { willReadFrequently: true }); k.drawImage(a, 0, 0); const p = k.getImageData(0, 0, w, h); k.drawImage(b, 0, 0); const m = k.getImageData(0, 0, w, h).data; for (let i = 0; i < m.length; i += 4) p.data[i+3] = m[i];
+  const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(p.data.buffer)); gl.generateMipmap(gl.TEXTURE_2D); a.close(); b.close();
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); if (aniso) gl.texParameterf(gl.TEXTURE_2D, aniso.TEXTURE_MAX_ANISOTROPY_EXT, 8); return t;
+}
+async function layers(list) {
+  const all = await Promise.all(list.map(b => createImageBitmap(new Blob([bytes(b)], { type: 'image/jpeg' })))), t = gl.createTexture(), n = Math.max(1, list.length), size = all.length ? all[0].width : 768; gl.bindTexture(gl.TEXTURE_2D_ARRAY, t); gl.texStorage3D(gl.TEXTURE_2D_ARRAY, 1 + Math.floor(Math.log2(size)), gl.RGBA8, size, size, n);
+  for (let i = 0; i < all.length; i++) { const img = all[i]; gl.bindTexture(gl.TEXTURE_2D_ARRAY, t); gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, i, size, size, 1, gl.RGBA, gl.UNSIGNED_BYTE, img); img.close(); }
+  gl.generateMipmap(gl.TEXTURE_2D_ARRAY); gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_WRAP_S, gl.MIRRORED_REPEAT); gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_WRAP_T, gl.MIRRORED_REPEAT); return t;
+}
+function mesh(V, U, I) { const vao = gl.createVertexArray(); gl.bindVertexArray(vao); attr(0, 3, gl.FLOAT, false, new Float32Array(V)); attr(1, 2, gl.FLOAT, false, new Float32Array(U)); buffer(gl.ELEMENT_ARRAY_BUFFER, new Uint32Array(I)); return { vao, n: I.length }; }
+// Cuts the floor plan into triangles (ear clipping).
+function triangles(c) {
+  const cr = (a, b, p) => (b[0]-a[0])*(p[1]-a[1])-(b[1]-a[1])*(p[0]-a[0]); let area = 0; for (let i = 0; i < c.length; i++) { const a = c[i], b = c[(i+1)%c.length]; area += a[0]*b[1]-b[0]*a[1]; } const s = Math.sign(area), L = c.map((_, i) => i), out = [];
+  while (L.length > 3) { let cut = false; for (let k = 0; k < L.length; k++) { const i = L[(k+L.length-1)%L.length], j = L[k], l = L[(k+1)%L.length], a = c[i], b = c[j], d = c[l]; if (cr(a, b, d)*s <= 1e-9) continue; if (L.some(q => q !== i && q !== j && q !== l && cr(a, b, c[q])*s > -1e-9 && cr(b, d, c[q])*s > -1e-9 && cr(d, a, c[q])*s > -1e-9)) continue; out.push(i, j, l); L.splice(k, 1); cut = true; break; } if (!cut) break; }
+  out.push(L[0], L[1], L[2]); return out;
+}
+const CELL = .1, HALF = 400;
+// Height of the open ground above the level of the film camera's feet.
+function rise(s, x, z) { if (!s.open) return 0; const g = s.ground, n = g.n, u = Math.max(0, Math.min(n-1.001, (x+g.reach)/g.cell)), v = Math.max(0, Math.min(n-1.001, (-z+g.reach)/g.cell)), i = Math.floor(u), j = Math.floor(v), a = u-i, b = v-j, Y = g.Y; return s.height - ((Y[j*n+i]*(1-a)+Y[j*n+i+1]*a)*(1-b) + (Y[(j+1)*n+i]*(1-a)+Y[(j+1)*n+i+1]*a)*b); }
+function tufts(T) {
+  const n = T.length/9, A = new Float32Array(4*n), B = new Float32Array(4*n), C = new Float32Array(n), v = gl.createVertexArray(); for (let i = 0; i < n; i++) { A.set(T.subarray(9*i, 9*i+4), 4*i); B.set(T.subarray(9*i+4, 9*i+8), 4*i); C[i] = T[9*i+8]; }
+  gl.bindVertexArray(v); attr(0, 4, gl.FLOAT, false, A); attr(1, 4, gl.FLOAT, false, B); attr(2, 1, gl.FLOAT, false, C); for (const i of [0, 1, 2]) gl.vertexAttribDivisor(i, 1); return { leaves: v, many: n };
+}
+async function openAir(s) {
+  const g = s.ground, lo = -s.height; g.Y = new Float32Array(bytes(g.y).buffer); const m = 160, V = [], I = [], at = i => { const q = i/m*2-1; return Math.sign(q)*(Math.abs(q)*.35+q*q*.65)*g.reach; };      // finer near the middle
+  for (let j = 0; j <= m; j++) for (let i = 0; i <= m; i++) { const x = at(i), z = at(j); V.push(x, lo+rise(s, x, z), z); } for (let j = 0; j < m; j++) for (let i = 0; i < m; i++) { const a = j*(m+1)+i, b = a+m+1; I.push(a, b, a+1, a+1, b, b+1); }
+  const vao = gl.createVertexArray(); gl.bindVertexArray(vao); attr(0, 3, gl.FLOAT, false, new Float32Array(V)); buffer(gl.ELEMENT_ARRAY_BUFFER, new Uint32Array(I)); s.land = { vao, n: I.length }; s.domeTex = await texture(s.dome); s.nearTex = await texture(g.near); s.wideTex = await texture(g.wide); s.seenTex = await texture(g.seen); s.grassTex = g.grass ? await texture(g.grass) : null; s.pieces = [];
+  if (s.grassTex) { const t = s.reliefTex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.R16F, g.n, g.n, 0, gl.RED, gl.FLOAT, g.Y); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v); }
+  for (const c of s.cards) {
+    const P = new Float32Array(bytes(c.pos).buffer), I = new Uint32Array(bytes(c.idx).buffer), v = gl.createVertexArray(); gl.bindVertexArray(v); attr(0, 3, gl.FLOAT, false, P); attr(1, 2, gl.UNSIGNED_SHORT, true, new Uint16Array(bytes(c.uv).buffer)); buffer(gl.ELEMENT_ARRAY_BUFFER, I); s.pieces.push({ vao: v, n: I.length, kind: c.kind, axis: c.axis, tex: await cutout(c.image, c.alpha), ...(c.tufts ? tufts(new Float32Array(bytes(c.tufts).buffer)) : {}) });
+    for (let i = 0; i < I.length; i += 3) for (const [a, b] of [[0, 1], [1, 2], [2, 0]]) { const p = 3*I[i+a], q = 3*I[i+b], k = Math.max(1, Math.ceil(Math.hypot(P[p]-P[q], P[p+2]-P[q+2])/CELL)); if (k > 60) continue; for (let t = 0; t <= k; t++) { const x = P[p]+(P[q]-P[p])*t/k, y = P[p+1]+(P[q+1]-P[p+1])*t/k, z = P[p+2]+(P[q+2]-P[p+2])*t/k, h = y-lo-rise(s, x, z); if (h < .35 || h > 1.75) continue; const e = Math.round(x/CELL)+HALF, f = Math.round(z/CELL)+HALF; if (e > 0 && f > 0 && e < 2*HALF && f < 2*HALF) s.map[f*2*HALF+e] = 1; } }
+  }
+}
+async function load(s) {
+  if (s.ready) return s;
+  const lo = -s.height, hi = -s.top, C = s.corners, n = C.length; s.parts = []; s.map = new Uint8Array(4*HALF*HALF); s.rise = new Float32Array(4*HALF*HALF);
+  if (s.open) await openAir(s); else {
+  for (let i = 0; i < n; i++) { const a = C[i], b = C[(i+1)%n]; s.parts.push({ ...mesh([a[0], hi, -a[1], b[0], hi, -b[1], b[0], lo, -b[1], a[0], lo, -a[1]], [0, 0, 1, 0, 1, 1, 0, 1], [0, 1, 2, 0, 2, 3]), tex: await texture(s.walls[i]), kind: 'wall' }); }
+  const T = triangles(C); for (const [y, img, kind] of [[lo, s.floor, 'floor'], [hi, s.ceiling, 'ceiling']]) s.parts.push({ ...mesh(C.flatMap(p => [p[0], y, -p[1]]), C.flatMap(p => [(p[0]-s.lo[0])/s.size[0], (p[1]-s.lo[1])/s.size[1]]), T), tex: await texture(img), kind });
+  for (const q of s.columns) {
+    const line = q.line || [[s.top, q.r], [s.height, q.r]], V = [], U = [], I = [], m = 96, row = m+1;
+    const near = (y, sq) => { for (let i = 0; i < m+1; i++) { const a = i/m*2*PI, b = a-(q.turn||0), t = sq ? 1/Math.max(Math.abs(Math.cos(b)), Math.abs(Math.sin(b))) : 1, r = y[1]*t; V.push(q.c[0]+r*Math.sin(a), -y[0], -(q.c[1]+r*Math.cos(a))); U.push(i/m, (y[0]-s.top)/(s.height-s.top)); } };
+    line.forEach((p, i) => near(p, q.square != null && p[0] >= q.square-1e-6 && i > 0 && line[i-1][0] >= q.square-1e-6)); for (let k = 0; k+1 < line.length; k++) for (let i = 0; i < m; i++) { const a = k*row+i, b = a+row; I.push(a, b, a+1, a+1, b, b+1); }
+    q.reach = Math.max(...line.filter(p => p[0] > s.height-1.8).map(p => p[1]*(q.square != null && p[0] >= q.square ? 1.2 : 1)), q.r); s.parts.push({ ...mesh(V, U, I), tex: await texture(q.image, true), kind: 'wall' });
+  } }
+  s.lift = await lifted(s.film); s.filmTex = await texture(s.film); s.dark = await texture(s.shadow); s.bodies = [];
+  for (const p of s.bodiesData) {
+    const P = new Float32Array(bytes(p.pos).buffer), vao = gl.createVertexArray(), I = new Uint32Array(bytes(p.idx).buffer), W8 = bytes(p.wts), A = new Uint8Array(W8.length/2), B = new Uint8Array(W8.length/2); for (let i = 0; i < W8.length/8; i++) for (let k = 0; k < 4; k++) { A[i*4+k] = W8[i*8+k]; B[i*4+k] = W8[i*8+4+k]; }
+    gl.bindVertexArray(vao); attr(0, 3, gl.FLOAT, false, P); attr(1, 2, gl.UNSIGNED_SHORT, true, new Uint16Array(bytes(p.uv).buffer)); attr(2, 4, gl.UNSIGNED_BYTE, true, bytes(p.col)); attr(3, 4, gl.UNSIGNED_BYTE, true, A); attr(4, 4, gl.UNSIGNED_BYTE, true, B); buffer(gl.ELEMENT_ARRAY_BUFFER, I);
+    let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9, z0 = 1e9, z1 = -1e9; for (let i = 0; i < P.length; i += 3) { x0 = Math.min(x0, P[i]); x1 = Math.max(x1, P[i]); y0 = Math.min(y0, P[i+1]); y1 = Math.max(y1, P[i+1]); z0 = Math.min(z0, P[i+2]); z1 = Math.max(z1, P[i+2]); if (p.walk) { const a = Math.round(P[i]/CELL)+HALF, b = Math.round(P[i+2]/CELL)+HALF; if (a > 0 && b > 0 && a < 2*HALF && b < 2*HALF) s.rise[b*2*HALF+a] = Math.max(s.rise[b*2*HALF+a], P[i+1]-lo); } else if (P[i+1] > lo+rise(s, P[i], P[i+2])+.2 && P[i+1] < lo+rise(s, P[i], P[i+2])+1.75) { const a = Math.round(P[i]/CELL)+HALF, b = Math.round(P[i+2]/CELL)+HALF; if (a > 0 && b > 0 && a < 2*HALF && b < 2*HALF) s.map[b*2*HALF+a] = 1; } }
+    const maps = new Float32Array(64); maps.set(p.maps.flat()); s.bodies.push({ vao, n: I.length, thing: p.thing, tex: await texture(p.image), sides: await layers(p.sides), count: p.sides.length, maps, box: [x0, x1, y0, y1, z0, z1].map(v => +v.toFixed(2)) });
+  }
+  s.walls = s.floor = s.ceiling = s.film = s.shadow = s.bodiesData = s.cards = s.dome = null; gl.bindVertexArray(null); s.ready = true; return s;
+}
+
+const EYE = 1.65, P = { x: 0, y: 0, z: 0, vy: 0, up: 0, jump: 0, base: 0, yaw: 0, pitch: 0, wide: 0, fly: false }, keys = {}; let people = true, vx = 0, vz = 0, side = 1;
+function reset() { const L = cur.level, f = [L[2], -L[5], -L[8]]; Object.assign(P, { x: 0, y: 0, z: 0, vy: 0, up: 0, jump: 0, base: 0, yaw: Math.atan2(-f[0], -f[2]), pitch: Math.asin(f[1]), fly: false, walk: false, wide: 0, looked: false, mix: 1, go: false }); vx = vz = 0; }
+function toWall(x, z) { const C = cur.corners; let d = 1e9, inside = false; z = -z; for (let i = 0, j = C.length-1; i < C.length; j = i++) { const a = C[j], b = C[i], ex = b[0]-a[0], ez = b[1]-a[1], t = Math.max(0, Math.min(1, ((x-a[0])*ex+(z-a[1])*ez)/(ex*ex+ez*ez))); d = Math.min(d, Math.hypot(x-a[0]-t*ex, z-a[1]-t*ez)); if ((b[1] > z) !== (a[1] > z) && x < (a[0]-b[0])*(z-b[1])/(a[1]-b[1])+b[0]) inside = !inside; } return inside ? d : -d; }
+// Steps and podiums: how high the floor is here; up to 40 cm can be climbed at once.
+const floorAt = (x, z) => (cur.open ? rise(cur, x, z) : 0) + (cur.rise[(Math.round(z/CELL)+HALF)*2*HALF+Math.round(x/CELL)+HALF] || 0);
+function blocked(x, z) {
+  if (floorAt(x, z) > P.base + P.jump + .4) return true;
+  if (toWall(x, z) < .35) return true; for (const q of cur.columns) if (Math.hypot(x-q.c[0], z+q.c[1]) < (q.reach||q.r)+.3) return true;
+  const n = Math.ceil(.32/CELL), a0 = Math.round(x/CELL), b0 = Math.round(z/CELL); for (let j = -n; j <= n; j++) for (let i = -n; i <= n; i++) if (cur.map[(b0+j+HALF)*2*HALF+a0+i+HALF] && Math.hypot((a0+i)*CELL-x, (b0+j)*CELL-z) < .32) return true; return false;
+}
+function step(dt) {
+  const run = keys.ShiftLeft || keys.ShiftRight ? 4.6 : 2, sn = Math.sin(P.yaw), cs = Math.cos(P.yaw); let f = (keys.KeyW||0) - (keys.KeyS||0), r = (keys.KeyD||0) - (keys.KeyA||0); const l = Math.hypot(f, r) || 1;
+  // The first step waits while the film picture gives way to the 3D place, both seen from the same point: nothing appears twice.
+  if (f || r || keys.Space || P.fly) P.go = true; if (P.go && P.mix > 0) { P.mix = Math.max(0, P.mix - dt/.2); return; }
+  const k = 1 - Math.exp(-dt*12); vx += ((-sn*f + cs*r)/l*run - vx)*k; vz += ((-cs*f - sn*r)/l*run - vz)*k; const dx = vx*dt, dz = vz*dt;
+  if (P.fly) { P.x += dx; P.z += dz; P.y += ((keys.KeyE||0) - (keys.KeyQ||0))*run*dt; return; }
+  if (blocked(P.x, P.z) || !blocked(P.x+dx, P.z+dz)) { P.x += dx; P.z += dz; }
+  else for (const q of [.25, .5, .75, 1, 1.2, 1.35, 1.5].flatMap(q => [q*side, -q*side])) {      // slides along whatever is in the way, first on the side it slid on before
+    const c = Math.cos(q), n = Math.sin(q), ex = (dx*c - dz*n)*c, ez = (dx*n + dz*c)*c; if (!blocked(P.x+ex, P.z+ez)) { P.x += ex; P.z += ez; side = Math.sign(q); break; }
+  }
+  // Walking: from the film camera's height to a walker's eyes, a natural wide look, level unless the mouse tilts it.
+  if (f || r || keys.Space) P.walk = true;
+  if (P.walk) { P.wide += (1 - P.wide)*(1 - Math.exp(-dt*1.6)); if (!P.looked) P.pitch *= Math.exp(-dt*1.6); P.up += (EYE - cur.height - P.up)*(1 - Math.exp(-dt*3)); }
+  if (keys.Space && P.jump <= 0) P.vy = 4.2; P.vy -= 11*dt; P.jump += P.vy*dt; if (P.jump <= 0) { P.jump = 0; P.vy = 0; } P.base += (floorAt(P.x, P.z) - P.base)*(1 - Math.exp(-dt*11)); P.y = P.up + P.jump + P.base;
+}
+function draw() {
+  const W = canvas.width = Math.round(innerWidth*devicePixelRatio), H = canvas.height = Math.round(innerHeight*devicePixelRatio), s = cur; gl.viewport(0, 0, W, H); gl.clearColor(0, 0, 0, 1); gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.depthFunc(gl.LESS); gl.disable(gl.BLEND); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+  for (const p of [ROOM, BODY, SKY, LAND, CARD, BLADES, LEAF]) { gl.useProgram(p.p); gl.uniform1f(p.lift, 1 - (1 - s.lift)*P.wide); }
+  const a = W/H; let sx = 2*s.K[0], sy = 2*s.K[1]; if (a > s.aspect) sy = sx*a; else sx = sy/a;
+  // A film often looks through a long lens; walking needs a natural, wider look (at least 52 degrees upright).
+  const view = 1/Math.tan(26*PI/180); if (sy > view) { const z = Math.exp(Math.log(sy)*(1-P.wide) + Math.log(view)*P.wide); sx *= z/sy; sy = z; }
+  // The film may have been cut out of a taller picture: its middle is then not the middle of the lens. The paused picture fills the window as it was; walking looks straight ahead.
+  const ox = -sx*(.5-s.K[2])/s.K[0]*(1-P.wide), oy = sy*(.5-s.K[3])/s.K[1]*(1-P.wide);
+  const cy = Math.cos(P.yaw), sn = Math.sin(P.yaw), cp = Math.cos(P.pitch), sp = Math.sin(P.pitch), n = .05, far = s.open ? 400 : 200, X = [cy, 0, -sn], Z = [sn*cp, -sp, cy*cp], Y = [Z[1]*X[2]-Z[2]*X[1], Z[2]*X[0]-Z[0]*X[2], Z[0]*X[1]-Z[1]*X[0]], e = [P.x, P.y, P.z], dot = v => -(v[0]*e[0]+v[1]*e[1]+v[2]*e[2]);
+  const q = (far+n)/(n-far), t = 2*far*n/(n-far), M = [0,1,2].flatMap(i => [sx*X[i]-ox*Z[i], sy*Y[i]-oy*Z[i], q*Z[i], -Z[i]]).concat([sx*dot(X)-ox*dot(Z), sy*dot(Y)-oy*dot(Z), q*dot(Z)+t, -dot(Z)]), seed = Math.random()*97, fy = -s.height;
+  const bind = (u, t) => { gl.activeTexture(gl.TEXTURE0+u); gl.bindTexture(gl.TEXTURE_2D, t); }, show = m => { gl.bindVertexArray(m.vao); gl.drawElements(gl.TRIANGLES, m.n, gl.UNSIGNED_INT, 0); };
+  const room = flip => { gl.useProgram(ROOM.p); gl.uniformMatrix4fv(ROOM.m, false, M); gl.uniform1i(ROOM.s, 0); gl.uniform1i(ROOM.dark, 1); gl.uniform1f(ROOM.half_, people ? s.half : -s.half); gl.uniform1f(ROOM.floorY, fy); gl.uniform1f(ROOM.flip, flip); gl.uniform3f(ROOM.eye, ...e); gl.uniform1f(ROOM.seed, seed); gl.uniform1i(ROOM.mir, 2); gl.uniform2f(ROOM.px, 1/W, 1/H); gl.uniform1f(ROOM.zoom, sy*H/2); gl.uniform1f(ROOM.gloss, !flip && shiny ? polish.gloss : 0); for (const k of ['rough', 'ref', 'wave']) gl.uniform1f(ROOM[k], polish[k]); bind(1, s.dark); if (!flip && mirror) bind(2, mirror.t); else bind(2, null); for (const m of s.parts) { if (flip && m.kind === 'floor') continue; gl.uniform1f(ROOM.ground, m.kind === 'floor' ? 1 : 0); bind(0, m.tex); show(m); } };
+  const crowd = flip => { gl.useProgram(BODY.p); gl.uniformMatrix4fv(BODY.m, false, M); gl.uniform1i(BODY.s, 0); gl.uniform1i(BODY.sides, 1); gl.uniform1f(BODY.floorY, fy); gl.uniform3f(BODY.eye, ...e); gl.uniform1f(BODY.seed, seed); gl.uniform1f(BODY.flip, flip); for (const b of s.bodies) if (people || b.thing) { bind(0, b.tex); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D_ARRAY, b.sides); gl.uniform1i(BODY.n, b.count); gl.uniform4fv(BODY.maps, b.maps); show(b); } };
+  const polish = typeof s.gloss === 'object' ? s.gloss : { gloss: s.gloss, rough: .006, ref: .5, wave: 0 }, shiny = polish.gloss > 0 && P.y + s.height > .05;       // a polished floor mirrors the room and everybody in it
+  if (shiny) { const m = mirrorOf(Math.max(64, W >> 1), Math.max(64, H >> 1)); gl.bindFramebuffer(gl.FRAMEBUFFER, m.f); gl.viewport(0, 0, m.w, m.h); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); crowd(1); room(1); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, W, H); bind(0, m.t); gl.generateMipmap(gl.TEXTURE_2D); }
+  const open = () => {
+    const R = [0,1,2].flatMap(i => [X, Y, Z][i]); gl.disable(gl.DEPTH_TEST); gl.useProgram(SKY.p); gl.uniform2f(SKY.s, sx, sy); gl.uniform2f(SKY.c, ox, oy); gl.uniformMatrix3fv(SKY.r, false, R); gl.uniform1f(SKY.up, s.up); gl.uniform1f(SKY.down, s.down); gl.uniform1f(SKY.seed, seed); gl.uniform1i(SKY.dome, 0); bind(0, s.domeTex); gl.bindVertexArray(null); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.enable(gl.DEPTH_TEST);
+    gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.useProgram(LAND.p); gl.uniformMatrix4fv(LAND.m, false, M); gl.uniform3f(LAND.eye, ...e); ['dome', 'near', 'wide', 'seen', 'dark'].forEach((k, i) => gl.uniform1i(LAND[k], i)); bind(0, s.domeTex); bind(1, s.nearTex); bind(2, s.wideTex); bind(3, s.seenTex); bind(4, s.dark); gl.uniform1f(LAND.nearR, s.ground.nearReach); gl.uniform1f(LAND.reach, s.ground.reach); gl.uniform1f(LAND.half_, people ? s.half : -s.half); gl.uniform1f(LAND.up, s.up); gl.uniform1f(LAND.down, s.down); gl.uniform1f(LAND.seed, seed); show(s.land); gl.disable(gl.BLEND);
+    if (s.grassTex) { const t = tuft(), B = BLADES; gl.useProgram(B.p); gl.uniformMatrix4fv(B.m, false, M); gl.uniform3f(B.eye, ...e); ['near', 'relief', 'kind'].forEach((k, i) => gl.uniform1i(B[k], i)); bind(0, s.nearTex); bind(1, s.reliefTex); bind(2, s.grassTex); gl.uniform1f(B.nearR, s.ground.nearReach); gl.uniform1f(B.reach, s.ground.reach); gl.uniform1f(B.low, 0); gl.uniform1f(B.much, 1); gl.uniform1f(B.seed, seed); gl.bindVertexArray(t.vao); gl.drawElementsInstanced(gl.TRIANGLES, t.n, gl.UNSIGNED_INT, 0, 230*230); }
+    gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE); gl.useProgram(CARD.p); gl.uniformMatrix4fv(CARD.m, false, M); gl.uniform1i(CARD.s, 0); gl.uniform1f(CARD.seed, seed); gl.uniform3f(CARD.eye, ...e); for (const c of s.pieces) { if (c.leaves) continue; gl.uniform3f(CARD.axis, ...(c.axis || [0, 0]), c.axis ? 1 : 0); bind(0, c.tex); show(c); }
+    gl.useProgram(LEAF.p); gl.uniformMatrix4fv(LEAF.m, false, M); gl.uniform1i(LEAF.s, 0); gl.uniform1f(LEAF.seed, seed); gl.uniform3f(LEAF.eye, ...e); gl.disable(gl.CULL_FACE); for (const c of s.pieces) if (c.leaves) { bind(0, c.tex); gl.bindVertexArray(c.leaves); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, c.many); }
+    gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE);
+  };
+  if (s.open) open(); else room(0); crowd(0);                                         // the polished floor: its own colour plus the mirrored room, as the film was measured
+  const away = Math.hypot(P.x, P.y, P.z), show_ = away < .03 ? P.mix : 0;
+  if (show_ > 0 && people && s.exact !== false) {
+    const L = s.level, R = [0,1,2].flatMap(i => { const v = [X, Y, Z][i]; return [0,1,2].map(k => v[0]*L[k] - v[1]*L[3+k] - v[2]*L[6+k]); });       // screen axes -> film camera axes
+    gl.useProgram(FILM.p); gl.disable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.uniform2f(FILM.s, sx, sy); gl.uniform2f(FILM.c, ox, oy); gl.uniformMatrix3fv(FILM.r, false, R); gl.uniform1i(FILM.film, 0); gl.uniform4f(FILM.K, ...s.K); gl.uniform1f(FILM.a, show_*show_*(3-2*show_)); bind(0, s.filmTex); gl.bindVertexArray(null); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST);
+  }
+}
+let last = 0, frames = 0, since = 0, fps = 0;
+function loop(t) {
+  requestAnimationFrame(loop); if (!cur) return; const dt = Math.min(.05, (t-last)/1000); last = t; frames++; if (t-since > 500) { fps = Math.round(frames*1000/(t-since)); frames = 0; since = t; }
+  if (document.pointerLockElement === canvas) step(dt); draw(); $('hud').textContent = window.TEXTS ? `${cur.title}  ·  ${fps} FPS` : `${cur.title}  ·  ${fps} FPS${P.fly ? '  ·  szabad repülés' : ''}\n${cur.info.frames} képkockából, ${cur.info.people} szereplővel, ${cur.info.things} tömör tárggyal  ·  „${cur.info.level}” minőség, ${Math.round(cur.info.total/6)/10} perc alatt készült ezen: ${cur.info.card}`;
+}
+async function pick(s) { cur = null; await load(await fetched(s)); cur = s; reset(); [...$('scenes').children].forEach((b, i) => b.classList.toggle('on', scenes[i] === s)); }
+$('go').onclick = () => canvas.requestPointerLock();
+document.addEventListener('pointerlockchange', () => { const on = document.pointerLockElement === canvas; $('menu').classList.toggle('off', on); $('hud').classList.toggle('off', !on); for (const k in keys) keys[k] = 0; });
+document.addEventListener('mousemove', e => { if (document.pointerLockElement !== canvas) return; P.yaw -= e.movementX*.0022; P.pitch = Math.max(-1.5, Math.min(1.5, P.pitch - e.movementY*.0022)); if (Math.abs(e.movementY) > 2) P.looked = true; });
+addEventListener('keydown', e => { if (document.pointerLockElement !== canvas) return; e.preventDefault(); if (!e.repeat) { if (e.code === 'KeyR') reset(); if (e.code === 'KeyF') { P.fly = !P.fly; P.vy = 0; } if (e.code === 'KeyG') people = !people; } keys[e.code] = 1; });
+addEventListener('keyup', e => { keys[e.code] = 0; }); addEventListener('blur', () => { for (const k in keys) keys[k] = 0; });
+const failed = e => { if (window.chrome && chrome.webview) chrome.webview.postMessage('error:' + (e && e.message || e)); };          // the program closes the window and says why
+addEventListener('error', e => failed(e.error || e.message)); addEventListener('unhandledrejection', e => failed(e.reason));
+addEventListener('load', async () => {
+  const q = new URLSearchParams(location.hash.slice(1)), one = q.get('scene');          // scene=NAME: just this one, as the program opens it
+  if (window.TEXTS) for (const e of document.querySelectorAll('[data-t]')) e.textContent = TEXTS[e.dataset.t] || e.textContent;      // the program's own language
+  if (window.chrome && chrome.webview) { $('leave').hidden = false; $('leave').onclick = () => chrome.webview.postMessage('leave'); }
+  if (one) { addScene({ name: one }); $('scenes').hidden = true; $('lead').remove(); document.title = document.querySelector('h1').textContent = q.get('title') || one; } else { await script('levels/list.js'); LIST.forEach(addScene); }
+  if (!one) for (const s of scenes) { const b = document.createElement('button'); b.textContent = s.title; b.onclick = () => { if (s === cur) return; location.hash = 'pick=' + s.name; location.reload(); }; $('scenes').append(b); }      // a fresh page gives the last scene's memory back
+  const s = scenes.find(x => x.name === (one || q.get('test') || q.get('pick'))) || scenes[0]; $('go').disabled = true; await pick(s); $('go').disabled = false;
+  if (q.has('test')) { $('menu').classList.add('off'); const v = (q.get('at') || '0,0,0,0,0').split(',').map(Number); P.x += v[0]; P.y += v[1]; P.z += v[2]; P.yaw += v[3]; P.pitch += v[4]; draw(); document.title = 'ready'; return; }
+  requestAnimationFrame(loop);
+});
+</script>
+</body>
+</html>

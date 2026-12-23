@@ -1,3 +1,6 @@
+#if NET
+#pragma warning disable CS8600, CS8625 // the launcher's compiler knows no nullable references
+#endif
 using System;
 using System.ComponentModel;
 using System.Diagnostics;

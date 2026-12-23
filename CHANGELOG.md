@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Enter World.** Pause a film and walk around in the scene. The app remembers the shot that is playing, and at the press of a button (Ctrl+Alt+W) it rebuilds the place on your own graphics card: the room or the street, the people and the things in it, also the sides the film never showed. Walk with WASD, look around with the mouse, jump, run, and leave with Esc. It works with any window, indoors and in the open air. A scene takes about 8 to 18 minutes on an RTX 2080 SUPER, and the expected time is shown before the start. It needs an NVIDIA RTX card with 8 GB and a separate folder of about 20 GB, and is not shown without them. Off by default. [How it works](docs/enter-world.md).
+
 ## 1.4.3
 
 - **Less work for frames that are not used.** A browser window delivers a picture on every refresh of the display, and most of them repeat the video frame before. The input of the AI was copied for every one of them, and is now copied only for the frames that are kept. By Harry-2546 ([#12](https://github.com/bozsi-debug/AiFrameGenerator/pull/12)), who measured 21 % less CPU use with a 4K window and 9 % less at 1280 × 720 on an RTX 5090, with the AI at 1280 × 704. On an RTX 2080 SUPER at 832 × 448 the check of an unused frame takes 0.33 ms instead of 0.47; the difference in the CPU use of the whole app was too small to measure there. The picture and the frame rate are the same.

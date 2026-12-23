@@ -47,6 +47,9 @@ internal sealed class Settings
     [JsonConverter(typeof(JsonStringEnumConverter))]
     public HudCorner FpsCorner { get; set; }
 
+    /// <summary>Remember the last seconds of the selected window, to enter a paused scene. Off by default.</summary>
+    public bool EnterWorld { get; set; }
+
     /// <summary>The window's size when the user last resized it (device-independent pixels); null: fit the content.</summary>
     public double? WindowWidth { get; set; }
     public double? WindowHeight { get; set; }

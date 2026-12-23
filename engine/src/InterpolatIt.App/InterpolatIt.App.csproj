@@ -33,6 +33,8 @@
   <ItemGroup>
     <ProjectReference Include="..\InterpolatIt.Core\InterpolatIt.Core.csproj" />
     <Compile Include="..\..\..\src\GpuTelemetry.cs" Link="GpuTelemetry.cs" />
+    <Compile Include="..\..\..\src\ProcessJob.cs" Link="ProcessJob.cs" />
+    <PackageReference Include="Microsoft.Web.WebView2" />
   </ItemGroup>
 
   <!-- The interface texts, one file per language (Loc.cs). -->
@@ -49,6 +51,9 @@
   <!-- Ship the exported models next to the executable when they have been built (tools\export). -->
   <ItemGroup>
     <Content Include="..\..\..\THIRD-PARTY-NOTICES.txt" Link="THIRD-PARTY-NOTICES.txt" CopyToOutputDirectory="PreserveNewest" />
+    <!-- The builder of Enter World: source files only. Its Python and networks live in data\world. -->
+    <Content Include="..\..\..\world\scripts\*.py" LinkBase="world\scripts" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\..\world\viewer\index.html" LinkBase="world\viewer" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\..\models\*-fp16.onnx" LinkBase="models" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
