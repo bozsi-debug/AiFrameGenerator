@@ -22,7 +22,11 @@ public sealed record SavedShot(int Before, int After, PixelArea Film, bool Whole
 /// </summary>
 public sealed class ShotHistory : IDisposable
 {
-    public const double Seconds = 30, Slot = .4;
+    /// <summary>
+    /// Seconds that are remembered, how often a picture is kept, and how far apart the chosen ones shall be. Only the
+    /// last <see cref="Dense"/> seconds hold all of them: they are needed when a shot is short.
+    /// </summary>
+    public const double Seconds = 30, Slot = .2, Step = .4, Dense = 8;
 
     /// <summary>Pictures wanted directly before and after the chosen one. A longer shot adds a few earlier ones.</summary>
     public const int Near = 10, Earlier = 3;
@@ -33,10 +37,13 @@ public sealed class ShotHistory : IDisposable
     /// <summary>Milliseconds between two looks: no film has more than some 30 pictures a second, a window on a fast display has.</summary>
     private const int Pause = 25;
 
+    /// <summary>Pictures that are unpacked at the same time.</summary>
+    private const int AtOnce = 4;
+
     /// <summary>Pictures are compared at about this width.</summary>
     private const int SmallWidth = 480;
 
-    private sealed record Kept(double Time, byte[] Jpeg, int Width, int Height);
+    private sealed record Kept(double Time, byte[] Jpeg, int Width, int Height, double Sharpness);
 
     private readonly Lock _gate = new();
     private readonly CancellationTokenSource _stop = new();
@@ -151,6 +158,8 @@ public sealed class ShotHistory : IDisposable
             Copy(_best!);
         }
         _kept.RemoveAll(picture => picture.Time < _latestTime - Seconds);
+        for (int i = 1; i < _kept.Count && _kept[i].Time < _latestTime - Dense; i++)
+            if (_kept[i].Time - _kept[i - 1].Time < Step * .75) _kept.RemoveAt(i--);
         _steps.RemoveAll(step => step.Time < _latestTime - Seconds - 1);
     }
 
@@ -173,7 +182,7 @@ public sealed class ShotHistory : IDisposable
 
     private void EndSlot()
     {
-        if (_bestTime >= 0) _kept.Add(new Kept(_bestTime, Encode(_gpu.ReadBack(_best!, _width, _height), _width, _height, png: false), _width, _height));
+        if (_bestTime >= 0) _kept.Add(new Kept(_bestTime, Encode(_gpu.ReadBack(_best!, _width, _height), _width, _height, png: false), _width, _height, _bestSharpness));
         _slotStart = -1;
         _bestTime = -1;
     }
@@ -241,8 +250,11 @@ public sealed class ShotHistory : IDisposable
             if (_movingTime < 0 || _moving is null) return false;
             bool playing = Environment.TickCount64 - _movedAt < 400;
             bool sharpest = playing && _bestTime >= 0 && _movingTime - _bestTime < .35 && _bestTime >= ShotAnalysis.ShotStart(_steps);
-            _chosen = _gpu.ReadBack(sharpest ? _best! : _moving, _width, _height);
-            _chosenTime = sharpest ? _bestTime : _movingTime;
+            var before = playing && _kept.Count > 0 ? _kept[^1] : null;
+            if (before is not null && _movingTime - before.Time < .35 && before.Time >= ShotAnalysis.ShotStart(_steps) && (!sharpest || before.Sharpness > _bestSharpness))
+                (_chosen, _chosenTime) = (Decode(before.Jpeg), before.Time);
+            else
+                (_chosen, _chosenTime) = (_gpu.ReadBack(sharpest ? _best! : _moving, _width, _height), sharpest ? _bestTime : _movingTime);
             if (_slotStart >= 0) EndSlot();
             return true;
         }
@@ -254,7 +266,9 @@ public sealed class ShotHistory : IDisposable
         lock (_gate)
         {
             double end = ShotAnalysis.ShotAround(_steps, _chosenTime).End;
-            return (_kept.Count(picture => picture.Time > _chosenTime + .05 && picture.Time < end), !double.IsPositiveInfinity(end) || Problem is not null);
+            bool ended = !double.IsPositiveInfinity(end) || Problem is not null;
+            double[] after = [.. _kept.Where(picture => picture.Time > _chosenTime + .05 && picture.Time < end).Select(picture => picture.Time - _chosenTime)];
+            return (ended ? Math.Min(after.Length, Near) : after.Length == 0 ? 0 : Math.Min(Near, Math.Max(1, (int)(after[^1] / Step + .25))), ended);
         }
     }
 
@@ -293,22 +307,29 @@ public sealed class ShotHistory : IDisposable
 
         var shot = kept.Where(picture => picture.Time >= start && picture.Time < end && Math.Abs(picture.Time - time) > .05 && picture.Width == width && picture.Height == height).ToArray();
         // Who reaches for the pause button calls up the player's controls. They must not become part of the world.
-        var pictures = shot.AsParallel().AsOrdered().Select(picture => (picture.Time, Pixels: Decode(picture.Jpeg))).ToArray();
-        var lines = pictures.AsParallel().AsOrdered().Select(picture => (picture.Time, ShotAnalysis.LevelLines(picture.Pixels, width, film))).Append((time, ShotAnalysis.LevelLines(chosen, width, film))).ToArray();
+        // Only a few are unpacked at a time: one picture of a large window has 20 MB and more.
+        var lines = shot.AsParallel().AsOrdered().WithDegreeOfParallelism(AtOnce).Select(picture => (picture.Time, ShotAnalysis.LevelLines(Decode(picture.Jpeg), width, film)))
+            .Append((time, ShotAnalysis.LevelLines(chosen, width, film))).ToArray();
         int best = ShotAnalysis.WithoutControls(lines, lines.Length - 1);
-        bool avoided = best < pictures.Length;
-        if (avoided) (time, chosen) = pictures[best];
+        bool avoided = best < shot.Length;
+        if (avoided) (time, chosen) = (shot[best].Time, Decode(shot[best].Jpeg));
         film = ShotAnalysis.WithoutBlackEdges(chosen, width, film);
         film = film with { Width = film.Width & ~1, Height = film.Height & ~1 };
 
-        var before = pictures.Where(picture => picture.Time < time - .05).ToArray();
-        var after = pictures.Where(picture => picture.Time > time + .05).Take(Near).Reverse().ToArray();
-        int early = Math.Max(0, before.Length - Near);
-        before = [.. ShotAnalysis.Spread(early, Math.Min(early, Earlier)).Select(i => before[i]), .. before.Skip(early)];
+        Kept[] Beside(IEnumerable<Kept> side)                              // the latest first
+        {
+            var all = side.OrderBy(picture => Math.Abs(picture.Time - time)).ToArray();
+            return [.. ShotAnalysis.Beside([.. all.Select(picture => Math.Abs(picture.Time - time))], Near, Step).Select(i => all[i]).OrderByDescending(picture => picture.Time)];
+        }
+        var after = Beside(shot.Where(picture => picture.Time > time + .05));
+        var before = Beside(shot.Where(picture => picture.Time < time - .05)).Reverse().ToArray();
+        var early = before.Length < Near ? [] : shot.Where(picture => picture.Time < before[0].Time - Step * .75).ToArray();
+        before = [.. ShotAnalysis.Spread(early.Length, Math.Min(early.Length, Earlier)).Select(i => early[i]), .. before];
         Directory.CreateDirectory(folder);
         void Write(byte[] pixels, int number, bool png) => File.WriteAllBytes(Path.Combine(folder, $"{number:00}.{(png ? "png" : "jpg")}"), Encode(Cut(pixels, width, film), film.Width, film.Height, png));
-        Parallel.For(0, before.Length, i => Write(before[i].Pixels, i, png: false));
-        Parallel.For(0, after.Length, i => Write(after[i].Pixels, AfterNumber + i, png: false));
+        var few = new ParallelOptions { MaxDegreeOfParallelism = AtOnce };
+        Parallel.For(0, before.Length, few, i => Write(Decode(before[i].Jpeg), i, png: false));
+        Parallel.For(0, after.Length, few, i => Write(Decode(after[i].Jpeg), AfterNumber + i, png: false));
         Write(chosen, ChosenNumber, png: true);
         return new SavedShot(before.Length, after.Length, film, found is null, avoided);
     }

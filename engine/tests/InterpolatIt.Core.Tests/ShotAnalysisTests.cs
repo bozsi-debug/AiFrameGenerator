@@ -77,6 +77,17 @@ public sealed class ShotAnalysisTests
     }
 
     [Fact]
+    public void A_short_shot_gives_its_pictures_closer_together()
+    {
+        double[] Every(double seconds, int count) => [.. Enumerable.Range(1, count).Select(i => i * seconds)];
+        var wide = ShotAnalysis.Beside(Every(.2, 40), 10, .4);              // eight seconds: ten pictures .4 s apart
+        Assert.Equal(Enumerable.Range(0, 10).Select(i => i * 2 + 1), wide);
+        Assert.Equal(10, ShotAnalysis.Beside(Every(.2, 12), 10, .4).Count); // 2.4 seconds: still ten
+        Assert.Equal(5, ShotAnalysis.Beside(Every(.2, 5), 10, .4).Count);   // one second: all it has
+        Assert.Empty(ShotAnalysis.Beside([], 10, .4));
+    }
+
+    [Fact]
     public void A_picture_with_the_players_controls_gives_way_to_its_neighbour()
     {
         var film = new PixelArea(0, 0, Width, Height);

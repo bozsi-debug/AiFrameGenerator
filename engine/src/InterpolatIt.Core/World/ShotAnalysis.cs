@@ -212,6 +212,24 @@ public static class ShotAnalysis
     }
 
     /// <summary>
+    /// Chooses up to <paramref name="near"/> pictures on one side of a moment. distances: seconds from the moment,
+    /// nearest first. They are <paramref name="step"/> seconds apart where the shot is long enough; a short shot gives
+    /// as many as it has, closer together.
+    /// </summary>
+    public static IReadOnlyList<int> Beside(IReadOnlyList<double> distances, int near, double step)
+    {
+        var chosen = new List<int>();
+        double last = 0;
+        for (int i = 0; i < distances.Count && chosen.Count < near; i++)
+        {
+            if (distances[i] - last < step * .75) continue;            // the sharpest pictures do not come at equal intervals
+            chosen.Add(i);
+            last = distances[i];
+        }
+        return chosen.Count == near ? chosen : Spread(distances.Count, near);
+    }
+
+    /// <summary>
     /// Chooses at most <paramref name="most"/> of the pictures, spread evenly over the shot; the last one is always kept.
     /// </summary>
     public static IReadOnlyList<int> Spread(int count, int most)

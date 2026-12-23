@@ -4,11 +4,11 @@ Play a film, press **Build a 3D world from this moment** (Ctrl+Alt+W) at the mom
 
 Enter World is part of the edition `AIVideoFrameGeneration-EnterWorld-portable.zip`. The normal edition does not contain it.
 
-The option is off by default. While it is on, the application captures the selected window, and only that window, and keeps the sharpest picture of every 0.4 seconds of the last 30 seconds in memory.
+The option is off by default. While it is on, the application captures the selected window, and only that window, and keeps the sharpest picture of every 0.2 seconds in memory for 8 seconds, and of every 0.4 seconds for 30 seconds.
 
 ## The pictures around the moment
 
-The film need not be paused. When the button is pressed, the application takes the sharpest picture of the last third of a second, the ten pictures before it (and up to three earlier ones of the same shot), and then waits for the next ten. It stops at a cut. The pictures are 0.4 seconds apart, so they cover about four seconds on both sides.
+The film need not be paused. When the button is pressed, the application takes the sharpest picture of the last third of a second, the ten pictures before it (and up to three earlier ones of the same shot), and then waits for the next ten. It stops at a cut. The pictures are 0.4 seconds apart, so they cover about four seconds on both sides. In a short shot they are 0.2 seconds apart, so two seconds on a side still give ten; a shot that is cut sooner gives fewer.
 
 - If the film is paused, a player that offers its play button to Windows (browsers do) is asked to play on for these seconds and is then paused again. With other players the user can do it; otherwise only the pictures before are used.
 - Who reaches for the pause button calls up the player's controls. A picture with a progress bar that the others do not have is replaced by its nearest neighbour without one.
