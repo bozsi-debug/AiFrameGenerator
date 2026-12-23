@@ -129,18 +129,32 @@ public static class ShotAnalysis
     /// </summary>
     public static int WithoutControls(IReadOnlyList<(double Time, int[] Lines)> pictures, int chosen, double within = 2.5)
     {
-        bool Has(int picture, int row) => pictures[picture].Lines.Any(other => Math.Abs(other - row) <= 2);
         var others = Enumerable.Range(0, pictures.Count).Where(i => i != chosen).ToArray();
-        if (others.Length == 0) return chosen;
-        var added = pictures[chosen].Lines.Where(row => others.Count(i => Has(i, row)) < .6 * others.Length).ToArray();
+        var added = Added(pictures, chosen);
         if (added.Length == 0) return chosen;
         foreach (int i in others.OrderBy(i => Math.Abs(pictures[i].Time - pictures[chosen].Time)))
         {
             if (Math.Abs(pictures[i].Time - pictures[chosen].Time) > within) break;
-            if (!added.Any(row => Has(i, row))) return i;
+            if (!added.Any(row => Has(pictures[i], row))) return i;
         }
         return chosen;
     }
+
+    /// <summary>
+    /// The pictures that show no controls of the player. All of them when that would leave less than half: then the
+    /// lines belong to the film and move with the camera.
+    /// </summary>
+    public static IReadOnlyList<int> Clean(IReadOnlyList<(double Time, int[] Lines)> pictures)
+    {
+        int[] clean = [.. Enumerable.Range(0, pictures.Count).Where(i => Added(pictures, i).Length == 0)];
+        return clean.Length * 2 >= pictures.Count ? clean : [.. Enumerable.Range(0, pictures.Count)];
+    }
+
+    private static bool Has((double Time, int[] Lines) picture, int row) => picture.Lines.Any(other => Math.Abs(other - row) <= 2);
+
+    /// <summary>The level lines of a picture that most of the others do not have.</summary>
+    private static int[] Added(IReadOnlyList<(double Time, int[] Lines)> pictures, int which)
+        => pictures.Count < 2 ? [] : [.. pictures[which].Lines.Where(row => pictures.Where((_, i) => i != which).Count(other => Has(other, row)) < .6 * (pictures.Count - 1))];
 
     /// <summary>Cuts black borders that are part of the video itself (old series in a wide player) off the area.</summary>
     public static PixelArea WithoutBlackEdges(ReadOnlySpan<byte> bgra, int width, PixelArea area)
@@ -209,6 +223,17 @@ public static class ShotAnalysis
             }
         }
         return first >= 0;
+    }
+
+    /// <summary>
+    /// Seconds that the film has stood still so far, after a picture with new movement has come at <paramref name="time"/>.
+    /// <paramref name="moving"/>: film time (without pauses) of the movement before it, negative when there was none.
+    /// </summary>
+    public static double Stood(double stood, double time, double moving)
+    {
+        const double Pause = .5, Next = .04;
+        double gap = time - stood - moving;
+        return moving < 0 || gap <= Pause ? stood : stood + gap - Next;
     }
 
     /// <summary>

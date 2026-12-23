@@ -77,6 +77,18 @@ public sealed class ShotAnalysisTests
     }
 
     [Fact]
+    public void A_pause_does_not_count_as_film_time()
+    {
+        double stood = 0, moving = -1;
+        foreach (double time in new[] { 100, 100.04, 100.08, 190.08, 190.12, 400 })
+        {
+            stood = ShotAnalysis.Stood(stood, time, moving);
+            moving = time - stood;
+        }
+        Assert.Equal(100 + 5 * .04, moving, 6);
+    }
+
+    [Fact]
     public void A_short_shot_gives_its_pictures_closer_together()
     {
         double[] Every(double seconds, int count) => [.. Enumerable.Range(1, count).Select(i => i * seconds)];
@@ -101,6 +113,16 @@ public sealed class ShotAnalysisTests
         Assert.Equal(3, ShotAnalysis.WithoutControls([(0, bar), (.4, bar), (.8, bar), (1, bar)], 3));      // a line of the film itself
         Assert.Equal(1, ShotAnalysis.WithoutControls([(0, none), (1, none)], 1));
         Assert.Equal(1, ShotAnalysis.WithoutControls([(0, none), (9, bar)], 1));                           // too far away to be the same moment
+    }
+
+    [Fact]
+    public void Pictures_with_the_players_controls_are_left_out_unless_they_are_most()
+    {
+        int[] bar = [700], none = [];
+        Assert.Equal([0, 1, 2, 5], ShotAnalysis.Clean([(0, none), (1, none), (2, none), (3, bar), (4, bar), (5, none)]));
+        Assert.Equal([0, 1, 2], ShotAnalysis.Clean([(0, bar), (1, bar), (2, bar)]));                    // a line of the film
+        Assert.Equal([0, 1, 2], ShotAnalysis.Clean([(0, [100]), (1, [140]), (2, [180])]));              // the camera moves up
+        Assert.Equal([0], ShotAnalysis.Clean([(0, bar)]));
     }
 
     [Fact]

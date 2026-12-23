@@ -60,7 +60,7 @@ public sealed class ShotHistory : IDisposable
     private byte[] _small = [], _smallBefore = [];
     private bool[] _changed = [];
     private float[] _activity = [], _histogram = [];
-    private double _latestTime = -1, _movingTime = -1, _slotStart = -1, _bestTime = -1, _bestSharpness, _olderTime = -1;
+    private double _frameTime = -1, _stood, _latestTime = -1, _movingTime = -1, _slotStart = -1, _bestTime = -1, _bestSharpness, _olderTime = -1;
     private bool _hasOlder, _hasOldest;
     private long _movedAt = long.MinValue / 2;
     private byte[]? _chosen;
@@ -112,7 +112,7 @@ public sealed class ShotHistory : IDisposable
         var texture = frame.Texture.Description;
         width = Math.Min(width, (int)texture.Width);
         height = Math.Min(height, (int)texture.Height);
-        if (width < 64 || height < 64 || frame.Time <= _latestTime) return;
+        if (width < 64 || height < 64 || frame.Time <= _frameTime) return;
         if (width != _width || height != _height) Resize(width, height);
 
         using (_gpu.UseContext())
@@ -121,7 +121,7 @@ public sealed class ShotHistory : IDisposable
             _gpu.Context.GenerateMips(_latestView!);
             _gpu.Context.CopySubresourceRegion(_smallStaging!, 0, 0, 0, 0, _latest!, _smallLevel);
         }
-        _latestTime = frame.Time;
+        _frameTime = frame.Time;
         _gpu.WaitForGpu();
         (_small, _smallBefore) = (_smallBefore, _small);
         ReadSmall(_small);
@@ -132,6 +132,9 @@ public sealed class ShotHistory : IDisposable
         _histogram = histogram;
         if (!first && !Moved()) return;                                   // paused: only a button or a cursor changed
 
+        // All times below are the film's: a pause, however long, does not count.
+        _stood = ShotAnalysis.Stood(_stood, frame.Time, _movingTime);
+        _latestTime = frame.Time - _stood;
         _movingTime = _latestTime;
         _movedAt = Environment.TickCount64;
         Copy(_moving!);
@@ -313,6 +316,7 @@ public sealed class ShotHistory : IDisposable
         int best = ShotAnalysis.WithoutControls(lines, lines.Length - 1);
         bool avoided = best < shot.Length;
         if (avoided) (time, chosen) = (shot[best].Time, Decode(shot[best].Jpeg));
+        shot = [.. ShotAnalysis.Clean(lines).Where(i => i < shot.Length).Select(i => shot[i])];
         film = ShotAnalysis.WithoutBlackEdges(chosen, width, film);
         film = film with { Width = film.Width & ~1, Height = film.Height & ~1 };
 
