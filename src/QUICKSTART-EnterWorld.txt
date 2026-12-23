@@ -1,7 +1,7 @@
 AI Video Frame Generation with Enter World
 
 This edition does everything the normal one does, and it can also turn a moment of a film into a 3D place that you walk
-through. If you do not need that, take the normal edition: it is much smaller.
+through. If you do not need that, take the normal edition: it needs 1 GB instead of 25.
 
 Enter World needs
   An NVIDIA RTX card with at least 8 GB (20, 30, 40 or 50 series), 16 GB of memory (32 GB is better) and about 25 GB of
