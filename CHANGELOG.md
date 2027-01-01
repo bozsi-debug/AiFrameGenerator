@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.5.0
+
+- **Steady output where it used to drop for a moment.** With a film in a browser, 48 FPS fell to 45 now and then, 60 to 57 and 120 to 113 or 118, whatever rate was chosen. Reported by Igor4276 ([#13](https://github.com/bozsi-debug/AiFrameGenerator/issues/13)). Two causes were found, and both are fixed:
+  - A browser shows some frames of a film a little late. Each time the program lost or found the film's rhythm because of that, it started its plan afresh, and the in-between pictures of a whole film frame were missing. It now goes from one plan to the next without a break. In a simulation of a 23.976 FPS film with late frames, the worst second had 46 of 48, 58 of 60 and 115 of 120 pictures before, and lacks at most one now. On an RTX 2080 SUPER with a shaky 25 FPS test source, the longest gap between two pictures went from 50 to 25 ms at 48 FPS and from 40 to 10 ms at 120 FPS.
+  - A "24 FPS" film really has 23.976. With **Match display** or a multiplier on a 120 Hz display it falls behind the display by one refresh every eight seconds, which cost several late pictures each time. They are now spread over the longer stretch, and no refresh is left out.
+- **The picture no longer falls behind the sound.** With a video a little faster than the display, such as 30 FPS at 59.94 or 119.88 Hz, **Match display** and the multiplier added more and more delay: 230 to 300 ms after four minutes in the simulation. The delay now stays where it belongs. A hole in the film (a fifth of a second without a new frame) was also taken for its rhythm once, which put the picture 220 ms behind.
+- **No standing picture after the start.** When the rhythm was lost again in the first second, nothing new was shown for up to a second. And with some RIFE versions the program loaded a second network at once when the rhythm changed, which held the picture for up to a second; it now waits whether the change lasts.
+- **Multipliers up to 10×.** 5×, 6×, 8× and 10× join 2×, 3× and 4×: a 24 FPS film becomes 144 FPS at 6×. The display's refresh rate is still the limit, and **Match display** already gives a picture for every refresh.
+- **A new window with tabs.** Rendering, FSR and Info have a page each. The source window, the frame rates and the switch stay visible on all of them, and the window is much lower than before. Hold the mouse button on the tabs for a moment to take them to another side of the window; the menu of the right mouse button does the same.
+- At a scene cut nothing can be made in between. With exact multiples the last picture is now shown again until the new shot begins, as with a fixed rate, so the FPS readout no longer dips at every cut.
+
+A frame that the browser itself leaves out is still missed: there is nothing to make the in-between pictures from until the next one arrives.
+
 ## 1.4.3
 
 - **Less work for frames that are not used.** A browser window delivers a picture on every refresh of the display, and most of them repeat the video frame before. The input of the AI was copied for every one of them, and is now copied only for the frames that are kept. By Harry-2546 ([#12](https://github.com/bozsi-debug/AiFrameGenerator/pull/12)), who measured 21 % less CPU use with a 4K window and 9 % less at 1280 × 720 on an RTX 5090, with the AI at 1280 × 704. On an RTX 2080 SUPER at 832 × 448 the check of an unused frame takes 0.33 ms instead of 0.47; the difference in the CPU use of the whole app was too small to measure there. The picture and the frame rate are the same.

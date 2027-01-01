@@ -4,26 +4,26 @@ AI frame generation for any window on Windows. Play a film in your browser, pick
 
 [**Download the latest release**](https://github.com/bozsi-debug/AiFrameGenerator/releases/latest) · [Quick start](#quick-start) · [Benchmark](docs/benchmarks.md) · [Build from source](#build-from-source) · [Results](docs/advanced-frame-generation.md) · [Support](#support) · [License](LICENSE)
 
-> **New in 1.4.3:** less CPU work for the repeated pictures a browser delivers. Since 1.4.2 the window shows its own frames on a card too slow for frame generation, such as integrated graphics. Since 1.4.1 real **HDR video** keeps its blacks, highlights and wide colours: [how it was measured](docs/hdr-video.md).
+> **New in 1.5:** steady output where it used to drop for a moment (48 to 45, 120 to 113 FPS), no more growing delay behind the sound, multipliers up to 10×, and a **new window with tabs** that you can move to any side.
 >
-> **Since 1.4:** an optional **FPS readout** in a corner of the video shows the source's rate and the rate that reaches the screen, such as 24 → 200 FPS. And on 1080p displays and laptops the window no longer opens with its title bar above the screen.
+> **Since 1.4:** real **HDR video** keeps its blacks, highlights and wide colours: [how it was measured](docs/hdr-video.md). An optional **FPS readout** in a corner of the video shows the source's rate and the rate that reaches the screen, such as 24 → 200 FPS. On a card too slow for frame generation the window shows its own frames.
 >
 > **Since 1.3:** **FSR 1 sharpening** on any graphics card, with a 0–200% slider and Low / Medium / High presets, and FSR 1 upscaling for the fullscreen crop. The interface speaks **25 European languages** and comes in **9 colour themes**; both switch at once, also while a video plays. Scene cuts are recognised in a browser window as well, also between two shots of one set, so a music video no longer shows morphed in-between frames at its cuts.
 >
 > **Since 1.2:** the output matches your display's refresh rate by default (144, 165, 240 Hz or any other), HDR displays show the right brightness, and the app tells you why the output is below target. The **Benchmark** button measures your card in about a minute: [results so far](docs/benchmarks.md).
 
-![The main window while a film plays at 200 FPS, with FSR 1 sharpening and the FPS readout on](docs/images/main-window.png)
+![The window with its three pages, Rendering, FSR and Info, while a 24 FPS test film plays at close to 200 FPS](docs/images/main-window.png)
 
 ![The FPS readout in a corner of the video, here the built-in test film: 24 → 200 FPS](docs/images/fps-readout.png)
 
-![The same window in four of the nine themes and in German, Hungarian, French and Russian](docs/images/themes-languages.png)
+![The same window in four of the nine themes, in German, Hungarian, French and Russian, with the tabs on each side](docs/images/themes-languages.png)
 
 ## Features
 
 - **Any window.** Windows Graphics Capture reads the selected window, and a click-through overlay shows the result in the same place, also in fullscreen. Nothing is installed into the browser or the player.
 - **RIFE 4.6 to 4.26.** Nine versions to choose from, including two lite ones. RIFE 4.6 is the default.
 - **TensorRT or DirectML.** NVIDIA RTX cards run the network with TensorRT after a one-click download from NVIDIA. Every other DirectX 12 card uses DirectML.
-- **Output rates.** By default a frame on every refresh of your display, whatever its rate. Or 2×, 3× or 4× the source, or a fixed rate from 48 FPS up to the display's own. When the card cannot keep up, the output steps down to every second refresh instead of stuttering.
+- **Output rates.** By default a frame on every refresh of your display, whatever its rate. Or 2× to 10× the source, or a fixed rate from 48 FPS up to the display's own. When the card cannot keep up, the output steps down to every second refresh instead of stuttering.
 - **HDR displays.** With Windows HDR on, the picture has the same brightness as in the browser. HDR video is recognised and shown in HDR, with its shadows, highlights and wide colours: [how it was measured](docs/hdr-video.md).
 - **Clean cuts.** Scene changes are detected, also in dark and letterboxed films, so different shots are never blended.
 - **Picture.** Optional 21:9, 2.35:1 and 2.39:1 crops and automatic black-bar removal for wide screens. Optional AMD FSR 1 sharpening with a strength slider, and FSR 1 upscaling of a crop, on any graphics card. Optional NVIDIA RTX Video upscaling.
