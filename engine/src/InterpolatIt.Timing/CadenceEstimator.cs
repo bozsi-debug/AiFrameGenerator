@@ -123,6 +123,18 @@ public sealed class CadenceEstimator
     /// </summary>
     public double PulldownTolerance => 1.1 * RefreshPeriod + 0.0005;
 
+    /// <summary>
+    /// The period to go by right now: the locked one, or the median of the recent intervals. While there are only one or two
+    /// of those, a long one is a hole in the film and not its rhythm, and <paramref name="before"/>, the period until then,
+    /// is still the best guess. (A hole of 205 ms taken for the period put the picture 220 ms behind the sound.)
+    /// </summary>
+    public double PeriodFor(in SourceStamp stamp, double before)
+    {
+        if (stamp.Mode == CadenceMode.Locked) return stamp.Period;
+        double median = MedianInterval;
+        return before > 0 && _historyCount < FastLockIntervals && median > 3 * before ? before : median;
+    }
+
     /// <summary>Median of the recent raw intervals (free mode's stand-in for a period); NaN without history.</summary>
     public double MedianInterval
     {

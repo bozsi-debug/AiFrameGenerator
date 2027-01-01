@@ -118,6 +118,8 @@ public sealed partial class InterpolationSession
         long accepted = 0;                  // frames accepted since the cadence estimator last started from scratch
         double lastAcceptedTime = 0, lastAcceptedAt = double.NaN;
         bool wasEnabled = true, skippingStale = false, flushed = true, bypassed = false;
+        bool planning = false;              // the scheduler has the frame before this one
+        double previousTime = double.NegativeInfinity;
         double atDisplayRateSince = double.NaN, belowDisplayRateSince = double.NaN;
         (long, long) maskPair = (-1, -1);
         int dumped = 0;
@@ -156,6 +158,7 @@ public sealed partial class InterpolationSession
         {
             lock (ctx.Timing) ctx.Scheduler.Reset();
             ctx.Queue.Clear();
+            planning = false;
         }
 
         // Creates the video processor for this window size and finds out whether the driver really enhances
@@ -463,7 +466,10 @@ public sealed partial class InterpolationSession
                         upscaler.Process(stored);
 
                         bool locked = stamp.Mode == CadenceMode.Locked;
-                        double period = locked ? stamp.Period : estimator.MedianInterval;
+                        double period = estimator.PeriodFor(stamp, planning ? ctx.SourcePeriod : double.NaN);
+                        // A cadence given up without a pause leaves no interval behind: the film goes on as it did.
+                        if (!(period > 0) && planning && time - previousTime <= 2 * ctx.SourcePeriod) period = ctx.SourcePeriod;
+                        previousTime = time;
                         if (period > 0) ctx.SourcePeriod = period;
                         stats.CadenceLocked = locked;
                         stats.SourceFps = period > 0 ? 1.0 / period : 0;
@@ -492,7 +498,9 @@ public sealed partial class InterpolationSession
                         // to be thrown away (visibly) a moment later.
                         // (Nor while there is no period at all: right after a gap in the source the estimator has
                         // no interval yet, and a plan made with "not a number" asked for the other network.)
-                        bool cadenceKnown = (locked || accepted >= FramesBeforeFreeMode) && period > 0;
+                        // Once something is shown, it goes on: a cadence that is lost again in the first second of a session
+                        // left the picture standing until so many frames had come.
+                        bool cadenceKnown = (locked || planning || accepted >= FramesBeforeFreeMode) && period > 0;
                         if ((Options.ManualTargetFps.HasValue || Options.FollowDisplay) && stats.RefreshHz <= 0) { id++; continue; }
 
                         // ---- the network for this cadence, built on first need ------------------------------
@@ -541,7 +549,13 @@ public sealed partial class InterpolationSession
                         }
                         if (flow is FlowSession) tensorRt?.Request(model, inferenceWidth, inferenceHeight);
                         flow.SubmitFrame(tensor.Pointer);           // this frame is now the newer one of the pair
-                        if (!cadenceKnown) { id++; continue; }
+                        if (!cadenceKnown)
+                        {
+                            planning = false;
+                            lock (ctx.Timing) ctx.Scheduler.Interrupt();
+                            id++;
+                            continue;
+                        }
 
                         // ---- the clean-up switch -------------------------------------------------------------
                         // (Not for HDR video: the driver takes SDR pictures. The frames it knows are let go of, because
@@ -614,13 +628,14 @@ public sealed partial class InterpolationSession
                         lock (ctx.Timing)
                         {
                             long before = ctx.Scheduler.ReanchorCount, handed = ctx.Scheduler.HandoverCount;
-                            ctx.Scheduler.OnSourceFrame(id, stamp, cut, now, generation, estimator.MedianInterval, plan);
+                            ctx.Scheduler.OnSourceFrame(id, stamp, cut, now, generation, period, plan);
                             if (ctx.Scheduler.ReanchorCount != before) stats.CountReanchor();
                             if (ctx.Scheduler.HandoverCount != handed) stats.CountHandover();
                             mode = ctx.Scheduler.Mode;
                             refreshPeriod = ctx.Clock.Period;
                             stats.DelayMs = ctx.Scheduler.Delay * 1000;
                         }
+                        planning = true;
                         double outputRate = PacingPolicy.OutputRate(mode, refreshPeriod);
                         stats.TargetFps = stats.RefreshHz > 0 ? outputRate : 0;
                         stats.Pacing = mode.ManualTargetFps is int requested

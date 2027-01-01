@@ -101,6 +101,10 @@ public sealed class FrameScheduler
         _slack.Clear();
     }
 
+    /// <summary>A source frame was left out of the plan: the next one starts it afresh, because what lies between the frame
+    /// planned last and that one is not known. What is planned already is still shown.</summary>
+    public void Interrupt() => _anchored = false;
+
     /// <summary>
     /// Plans the output frames that source frame <paramref name="frameId"/> makes possible and appends them to
     /// <paramref name="plan"/> in refresh order.
@@ -211,6 +215,9 @@ public sealed class FrameScheduler
     /// <summary>A gap in the source of up to this many periods is bridged when the plan changes over.</summary>
     private const double LongestBridge = 1.75;
 
+    /// <summary>Seconds of delay beyond the least that are given back by gliding.</summary>
+    private const double LongestGlide = 0.060;
+
     /// <summary>
     /// Whether the plan can go over to a new timeline without a break: the source itself plays on, and only what is known
     /// about its rhythm has changed. (Films in a browser lose and find their cadence every few seconds when it presents
@@ -223,9 +230,10 @@ public sealed class FrameScheduler
         double usual = Math.Max(period > 0 ? period : 0, _prev.Period > 0 ? _prev.Period : 0);
         double gap = b.Time - _prev.Time;
         if (!(usual > 0 && gap > 0 && gap <= LongestBridge * usual)) return false;
-        // Slots that go on as they are can only glide to another delay. One that is far too short (the source became
-        // slower) has to be made good at once.
-        return !sameSlots || Delay >= LeastDelay(b, period > 0 ? period : usual, now, generation) - _clock.Period;
+        // Slots that go on as they are can only glide to another delay, at ten milliseconds per second. One that is far too
+        // short (the source became slower) or far too long (the plan was made after a stall) has to be put right at once.
+        double spare = Delay - LeastDelay(b, period > 0 ? period : usual, now, generation);
+        return !sameSlots || (spare >= -_clock.Period && spare <= LongestGlide);
     }
 
     private void HandOver(PacingMode before, long frameId, in SourceStamp b, bool cut, double period, bool locked, bool sameSlots, double now,
@@ -237,7 +245,9 @@ public sealed class FrameScheduler
         _pendingShift = 0;
         if (sameSlots)
         {
-            // The slots go on as they are. The delay glides to where slots and real frames meet again (see Reanchor).
+            // The slots go on as they are. The delay glides to where slots and real frames meet again (see Reanchor),
+            // and far more of it than needed is given back.
+            _delayTarget = Math.Min(_delayTarget, least + SurplusRefreshes * _clock.Period);
             PlanContinuous(_prevId, _prev, frameId, b, cut, period, locked, plan);
             double spacing = SlotSpacing();
             double position = _nextSlot + (_mode.ManualTargetFps.HasValue ? _manualSlotRemainder - 0.5 : 0);
@@ -366,10 +376,9 @@ public sealed class FrameScheduler
         }
         _nextSlot = v;
 
-        // Approach the target delay gradually: a jump would be visible as a time warp. More delay is needed because frames
-        // come late, so that goes faster: playing one percent slower for half a second shows less than late frames do.
-        double step = 0.02 * outputPeriod;
-        Delay += Math.Clamp(_delayTarget - Delay, -step, Math.Max(step, 0.01 * Math.Min(gap, maxWindow)));
+        // Approach the target delay gradually: a jump would be visible as a time warp. One percent slower or faster is not.
+        double step = Math.Max(0.02 * outputPeriod, 0.01 * Math.Min(gap, maxWindow));
+        Delay += Math.Clamp(_delayTarget - Delay, -step, step);
     }
 
     /// <summary>Refreshes from one output frame to the next; a manual target need not be a whole number.</summary>

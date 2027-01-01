@@ -155,6 +155,53 @@ public class HandoverTests
     }
 
     [Fact]
+    public void A_hole_in_the_film_is_not_taken_for_its_rhythm()
+    {
+        const double period = 1 / 24.0, p = 1 / 200.0;
+        var clock = new VBlankClock(p);
+        clock.Update(0, 0);
+        var estimator = new CadenceEstimator(p);
+        var scheduler = new FrameScheduler(clock, 2, manualTargetFps: 200);
+        var plan = new List<PlannedFrame>();
+        double known = double.NaN, longest = 0, usual = 0, time = 0;
+        for (int n = 0; n < 300; n++)
+        {
+            time += n == 150 ? 4.9 * period : period;       // four frames missing, and the rest is off the old grid
+            double captured = Math.Ceiling(time / p - 1e-9) * p;
+            var stamp = estimator.Accept(captured);
+            double now = estimator.PeriodFor(stamp, known);
+            if (!(now > 0)) continue;
+            known = now;
+            scheduler.OnSourceFrame(n, stamp, false, captured + 0.004, 0.006, known, plan);
+            if (n == 149) usual = scheduler.Delay;
+            if (n > 150) longest = Math.Max(longest, scheduler.Delay);
+        }
+        Assert.InRange(longest, usual - 0.02, usual + 0.02);
+    }
+
+    [Fact]
+    public void A_frame_left_out_of_the_plan_is_not_bridged()
+    {
+        var clock = new VBlankClock(1 / 120.0);
+        clock.Update(0, 0);
+        var scheduler = new FrameScheduler(clock, 2, manualTargetFps: 120);
+        var plan = new List<PlannedFrame>();
+        const double period = 1 / 24.0;
+        for (int n = 0; n < 40; n++)
+        {
+            if (n == 20)
+            {
+                scheduler.Interrupt();
+                continue;
+            }
+            scheduler.OnSourceFrame(n, new SourceStamp(n * period, n, CadenceMode.Locked, period, n == 0), false, n * period + 0.004, 0.006, period, plan);
+        }
+        Assert.DoesNotContain(plan, frame => frame.Kind == PlannedKind.Interpolated && frame.FrameA == 19);
+        Assert.Contains(plan, frame => frame.Kind == PlannedKind.Interpolated && frame.FrameA == 21 && frame.FrameB == 22);
+        for (int i = 1; i < plan.Count; i++) Assert.True(plan[i].Refresh > plan[i - 1].Refresh);
+    }
+
+    [Fact]
     public void A_cut_leaves_no_slot_empty_with_exact_timesteps()
     {
         var run = Sim.Schedule(Sim.Captures(24, 120, 200), 120, 5, cutBefore: n => n == 100);
