@@ -1,5 +1,13 @@
 {
   "app.title": "AI Video Frame Generation",
+  "tab.rendering": "Renderiranje",
+  "tab.fsr": "FSR",
+  "tab.info": "Informacije",
+  "tabs.move": "Zadržite za premještanje kartica na drugu stranu prozora",
+  "tabs.top": "Kartice gore",
+  "tabs.left": "Kartice lijevo",
+  "tabs.right": "Kartice desno",
+  "tabs.bottom": "Kartice dolje",
   "main.sourceWindow": "Izvorni prozor",
   "main.refresh": "Osvježi",
   "main.gpu": "Grafička kartica",

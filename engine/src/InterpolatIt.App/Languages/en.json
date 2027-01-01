@@ -1,5 +1,13 @@
 {
   "app.title": "AI Video Frame Generation",
+  "tab.rendering": "Rendering",
+  "tab.fsr": "FSR",
+  "tab.info": "Info",
+  "tabs.move": "Press and hold to move the tabs to another side of the window",
+  "tabs.top": "Tabs on top",
+  "tabs.left": "Tabs on the left",
+  "tabs.right": "Tabs on the right",
+  "tabs.bottom": "Tabs at the bottom",
   "main.sourceWindow": "Source window",
   "main.refresh": "Refresh",
   "main.gpu": "Graphics card",

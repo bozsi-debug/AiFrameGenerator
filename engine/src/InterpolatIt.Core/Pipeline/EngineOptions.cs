@@ -5,7 +5,7 @@ public sealed class EngineOptions
     /// <summary>The window to capture and cover.</summary>
     public required nint TargetWindow { get; init; }
 
-    /// <summary>Requested multiplier: 2, 3 or 4. The output snaps to the nearest display-synchronous rate.</summary>
+    /// <summary>Requested multiplier, 2 to 10 in the window. The output snaps to the nearest display-synchronous rate.</summary>
     public int Factor { get; init; } = 2;
 
     /// <summary>Fixed output rate in frames per second, capped by the measured display rate. Null uses Factor.</summary>

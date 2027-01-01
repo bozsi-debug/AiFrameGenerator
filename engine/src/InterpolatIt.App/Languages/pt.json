@@ -1,5 +1,13 @@
 {
   "app.title": "AI Video Frame Generation",
+  "tab.rendering": "Renderização",
+  "tab.fsr": "FSR",
+  "tab.info": "Info",
+  "tabs.move": "Mantenha premido para mover os separadores para outro lado da janela",
+  "tabs.top": "Separadores em cima",
+  "tabs.left": "Separadores à esquerda",
+  "tabs.right": "Separadores à direita",
+  "tabs.bottom": "Separadores em baixo",
   "main.sourceWindow": "Janela de origem",
   "main.refresh": "Atualizar",
   "main.gpu": "Placa gráfica",

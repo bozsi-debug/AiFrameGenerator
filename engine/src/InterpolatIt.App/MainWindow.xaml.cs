@@ -85,7 +85,7 @@ public partial class MainWindow : Window
         _logPath = PrepareLog();
         FillModels(_startup.Model ?? _settings.Model);
         SelectTag(ProfileList, _startup.Profile ?? _settings.Profile);
-        SelectTag(FactorList, (_startup.Factor is >= 2 and <= 4 ? _startup.Factor : _settings.Factor).ToString(CultureInfo.InvariantCulture));
+        SelectTag(FactorList, (_startup.Factor is >= 2 and <= 10 ? _startup.Factor : _settings.Factor).ToString(CultureInfo.InvariantCulture));
         SelectTag(AspectList, _startup.Aspect ?? _settings.Aspect);
         TargetList.DisplayMemberPath = nameof(CadenceChoice.Label);
         FillCadences(0, _startup.FollowDisplay ? "display" : _startup.TargetFps is not null ? "fixed" : _settings.Cadence ?? "display",
@@ -112,6 +112,9 @@ public partial class MainWindow : Window
         ApplyHardware();
         RefreshWindows();
         ShowModelNote();
+        VersionText.Text = Loc.T("about.version", typeof(MainWindow).Assembly.GetName().Version?.ToString(3) ?? "");
+        ShowActivated = _startup.OpenAt is null;
+        PrepareTabs();
         _timer = new DispatcherTimer(TimeSpan.FromMilliseconds(350), DispatcherPriority.Background,
             (_, _) => RefreshStatus(), Dispatcher);
         _ready = true;
@@ -585,7 +588,7 @@ public partial class MainWindow : Window
     {
         WindowList.IsEnabled = RefreshButton.IsEnabled = OptionsGrid.IsEnabled = !active && !busy;
         PictureGrid.IsEnabled = FilterGrid.IsEnabled = HardwareGrid.IsEnabled = !active && !busy;
-        FeatureGrid.IsEnabled = SharpenGrid.IsEnabled = HudGrid.IsEnabled = !busy;
+        FeatureGrid.IsEnabled = UpscaleGrid.IsEnabled = SharpenGrid.IsEnabled = HudGrid.IsEnabled = !busy;
         ToggleButton.IsEnabled = !busy;
         BenchmarkButton.IsEnabled = !active && !busy;
         _controlsActive = active;
@@ -601,8 +604,8 @@ public partial class MainWindow : Window
         _idleDetail = detail ?? (() => Loc.T("idle.select"));
         StateText.Text = Loc.T("state.off");
         SourceText.Text = GeneratedText.Text = ActualText.Text = "—";
-        DetailText.Text = _idleDetail();
-        EffectsText.Text = "";
+        DetailText.Text = "";
+        EffectsText.Text = _idleDetail();
     }
 
     /// <summary>Lists the same items again, so that the shown choice takes its text in the new language.</summary>
@@ -644,6 +647,7 @@ public partial class MainWindow : Window
         finally { _ready = ready; }
         ShowModelNote();
         if (_install is null) ApplyHardware();
+        VersionText.Text = Loc.T("about.version", typeof(MainWindow).Assembly.GetName().Version?.ToString(3) ?? "");
         HotkeyText.Text = Loc.T(_hotkeyInUse ? "hotkey.inUse" : "hotkey.toggles");
         SetControls(_controlsActive, _controlsBusy);
         if (_session is null && _transition.IsCompleted) ShowIdle(_idleDetail);
@@ -690,11 +694,12 @@ public partial class MainWindow : Window
             string pipelineLabel = session.Options.Passthrough ? Loc.T("detail.capture")
                 : $"{stats.Backend}  ·  {stats.Model}  ·  {Loc.T("detail.inference", stats.InferenceWidth, stats.InferenceHeight)}";
             string? idle = stats.State == EngineState.Waiting && stats.Arrived.Rate() <= 0 ? Loc.T("detail.noFrames") : null;
-            DetailText.Text = stats.Message ?? idle ?? $"{pipelineLabel}  ·  {resolution}\n"
+            DetailText.Text = $"{pipelineLabel}  ·  {resolution}\n"
                 + Loc.T("detail.timing", timing, stats.InferenceMs.ToString("F1", CultureInfo.InvariantCulture), stats.DelayMs.ToString("F1", CultureInfo.InvariantCulture)) + "\n"
                 + $"{displayRate}  ·  {Loc.T("detail.target", Rate(stats.VisibleTargetFps))}{requested}{limited}{loadLimited}\n"
                 + Loc.T("detail.counts", stats.SceneCuts, stats.Duplicates, stats.LatePresents + stats.StaleDropped + stats.Misses);
             EffectsText.Text = string.Join("\n", new[] {
+                stats.Message ?? idle,
                 stats.Preparation,
                 stats.TargetNote,
                 BelowTargetReason(stats, now),

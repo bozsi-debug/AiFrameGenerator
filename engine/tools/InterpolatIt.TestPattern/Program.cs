@@ -156,6 +156,7 @@ internal static unsafe class Program
                     [--hdr]              drawn in 16-bit scRGB with a bar of levels from 0.0005 to 1000 nits and
                                          colours outside BT.709 (a display in HDR shows them)
                     [--hdr-after S]      (with --hdr) the levels and colours appear only after S seconds
+                    [--title TEXT]       title of the window
                     [--topmost]          above the other windows, so that nothing covers it during a measurement
                     [--dup]              re-present the unchanged picture on every refresh (duplicate frames)
                     [--variable A-B]     random frame times between A and B milliseconds
@@ -200,7 +201,7 @@ internal static unsafe class Program
         double refresh = DisplayClock.MeasureRefreshPeriod();
         if (every > 0) fps = 1.0 / (every * refresh);
         string label = varMax > 0 ? $"variable {varMin * 1000:F0}-{varMax * 1000:F0} ms" : $"{fps:F2} fps";
-        string title = $"InterpolatIt TestPattern {label}";
+        string title = a.GetValueOrDefault("title") ?? $"InterpolatIt TestPattern {label}";
 
         using var gpu = GpuDevice.Create();
         bool resized = false, quit = false;

@@ -1,5 +1,13 @@
 {
   "app.title": "AI Video Frame Generation",
+  "tab.rendering": "Renderelés",
+  "tab.fsr": "FSR",
+  "tab.info": "Infó",
+  "tabs.move": "Tartsd lenyomva az egeret, és húzd a füleket az ablak másik oldalára",
+  "tabs.top": "Fülek felül",
+  "tabs.left": "Fülek bal oldalt",
+  "tabs.right": "Fülek jobb oldalt",
+  "tabs.bottom": "Fülek alul",
   "main.sourceWindow": "Forrásablak",
   "main.refresh": "Frissítés",
   "main.gpu": "Videokártya",

@@ -1,5 +1,13 @@
 {
   "app.title": "AI Video Frame Generation",
+  "tab.rendering": "Rendu",
+  "tab.fsr": "FSR",
+  "tab.info": "Infos",
+  "tabs.move": "Maintenez le bouton enfoncé pour déplacer les onglets vers un autre côté de la fenêtre",
+  "tabs.top": "Onglets en haut",
+  "tabs.left": "Onglets à gauche",
+  "tabs.right": "Onglets à droite",
+  "tabs.bottom": "Onglets en bas",
   "main.sourceWindow": "Fenêtre source",
   "main.refresh": "Actualiser",
   "main.gpu": "Carte graphique",

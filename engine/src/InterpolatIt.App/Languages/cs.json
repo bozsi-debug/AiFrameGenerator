@@ -1,5 +1,13 @@
 {
   "app.title": "AI Video Frame Generation",
+  "tab.rendering": "Vykreslování",
+  "tab.fsr": "FSR",
+  "tab.info": "Info",
+  "tabs.move": "Podržením přesunete karty na jinou stranu okna",
+  "tabs.top": "Karty nahoře",
+  "tabs.left": "Karty vlevo",
+  "tabs.right": "Karty vpravo",
+  "tabs.bottom": "Karty dole",
   "main.sourceWindow": "Zdrojové okno",
   "main.refresh": "Obnovit",
   "main.gpu": "Grafická karta",

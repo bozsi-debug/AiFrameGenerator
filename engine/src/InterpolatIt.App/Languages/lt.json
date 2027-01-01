@@ -1,5 +1,13 @@
 {
   "app.title": "AI Video Frame Generation",
+  "tab.rendering": "Atvaizdavimas",
+  "tab.fsr": "FSR",
+  "tab.info": "Informacija",
+  "tabs.move": "Laikykite nuspaudę, kad perkeltumėte korteles į kitą lango pusę",
+  "tabs.top": "Kortelės viršuje",
+  "tabs.left": "Kortelės kairėje",
+  "tabs.right": "Kortelės dešinėje",
+  "tabs.bottom": "Kortelės apačioje",
   "main.sourceWindow": "Šaltinio langas",
   "main.refresh": "Atnaujinti",
   "main.gpu": "Vaizdo plokštė",

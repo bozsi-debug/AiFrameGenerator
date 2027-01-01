@@ -2,210 +2,357 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:local="clr-namespace:InterpolatIt.App"
-        Title="{local:T app.title}" Width="720" SizeToContent="Height" MinWidth="560" MinHeight="320"
+        Title="{local:T app.title}" Width="720" SizeToContent="Height" MinWidth="560" MinHeight="420"
         ResizeMode="CanResize"
         Background="{DynamicResource AppBackground}" Foreground="{DynamicResource AppText}" WindowStartupLocation="CenterScreen">
-    <ScrollViewer x:Name="Scroller" VerticalScrollBarVisibility="Auto">
-    <StackPanel Margin="24">
-        <TextBlock Text="{local:T app.title}" FontSize="26" FontWeight="SemiBold"/>
-        <TextBlock Text="{local:T main.sourceWindow}" Margin="0,22,0,6" FontWeight="SemiBold"/>
-        <DockPanel>
-            <Button DockPanel.Dock="Right" x:Name="RefreshButton" Content="{local:T main.refresh}" Margin="8,0,0,0" Click="Refresh_Click"/>
-            <ComboBox x:Name="WindowList" DisplayMemberPath="Label" AutomationProperties.Name="{local:T main.sourceWindow}"
-                      HorizontalAlignment="Stretch" DropDownOpened="WindowList_DropDownOpened"/>
-        </DockPanel>
-
-        <UniformGrid x:Name="HardwareGrid" Columns="2" Margin="0,18,0,0">
-            <StackPanel Margin="0,0,8,0">
-                <TextBlock Text="{local:T main.gpu}" FontWeight="SemiBold" Margin="0,0,0,6"/>
-                <ComboBox x:Name="GpuList" AutomationProperties.Name="{local:T main.gpu}" DisplayMemberPath="Label"
-                          SelectionChanged="Gpu_Changed"/>
-            </StackPanel>
-            <StackPanel Margin="8,0,0,0">
-                <TextBlock Text="{local:T main.engine}" FontWeight="SemiBold" Margin="0,0,0,6"/>
-                <ComboBox x:Name="EngineList" AutomationProperties.Name="{local:T main.engine}" SelectedIndex="0"
-                          SelectionChanged="Gpu_Changed">
-                    <ComboBoxItem Content="{local:T engine.auto}" Tag="auto"/>
-                    <ComboBoxItem x:Name="TensorRtItem" Content="{local:T engine.tensorrt}" Tag="tensorrt"/>
-                    <ComboBoxItem Content="{local:T engine.dml}" Tag="dml"/>
-                </ComboBox>
-            </StackPanel>
-        </UniformGrid>
-        <StackPanel x:Name="InstallPanel" Margin="0,10,0,0" Visibility="Collapsed">
-            <Button x:Name="InstallButton" HorizontalAlignment="Stretch" Click="Install_Click"
-                    ToolTip="{local:T install.tip}"/>
-            <TextBlock x:Name="InstallText" TextWrapping="Wrap" Foreground="{DynamicResource AppMuted}" Margin="0,6,0,0"/>
-        </StackPanel>
-        <UniformGrid x:Name="OptionsGrid" Columns="2" Margin="0,14,0,0">
-            <StackPanel Margin="0,0,8,12">
-                <TextBlock Text="{local:T main.cadence}" FontWeight="SemiBold" Margin="0,0,0,6"/>
-                <ComboBox x:Name="TargetList" AutomationProperties.Name="{local:T main.cadence}"
-                          SelectionChanged="Option_Changed"/>
-            </StackPanel>
-            <StackPanel Margin="8,0,0,12">
-                <TextBlock Text="{local:T main.multiplier}" FontWeight="SemiBold" Margin="0,0,0,6"/>
-                <ComboBox x:Name="FactorList" AutomationProperties.Name="{local:T main.multiplier}"
-                          SelectedIndex="0" SelectionChanged="Option_Changed">
-                    <ComboBoxItem Content="2×" Tag="2"/>
-                    <ComboBoxItem Content="3×" Tag="3"/>
-                    <ComboBoxItem Content="4×" Tag="4"/>
-                </ComboBox>
-            </StackPanel>
-            <StackPanel Margin="0,0,8,0">
-                <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
-                    <TextBlock Text="{local:T main.model}" FontWeight="SemiBold"/>
-                    <TextBlock x:Name="ModelInfoIcon" Text="&#xE946;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="14"
-                               Foreground="{DynamicResource AppAccent}" Margin="8,2,0,0" Background="Transparent" ToolTipService.InitialShowDelay="150"
-                               AutomationProperties.Name="{local:T main.modelInfo}"/>
-                </StackPanel>
-                <ComboBox x:Name="ModelList" AutomationProperties.Name="{local:T main.model}" SelectionChanged="Model_Changed">
-                    <ComboBox.ItemTemplate>
-                        <DataTemplate>
-                            <StackPanel Orientation="Horizontal" Background="Transparent">
-                                <TextBlock Text="{Binding Label}" MinWidth="110"/>
-                                <TextBlock Text="&#xE946;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="13"
-                                           Margin="8,2,0,0" Background="Transparent" ToolTip="{Binding Tip}"
-                                           ToolTipService.InitialShowDelay="150" ToolTipService.ShowOnDisabled="True"/>
+    <Window.Resources>
+        <!-- The row of tabs. It can lie on any side of the window (MainWindow.Tabs.cs); on the left and right the
+             icon stands above the name. Only the row is a TabControl: the pages lie beside it. -->
+        <Style x:Key="TabRow" TargetType="TabControl">
+            <Setter Property="Background" Value="{DynamicResource AppSurface}"/>
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="IsTabStop" Value="False"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="TabControl">
+                        <Border Background="{TemplateBinding Background}" Padding="4">
+                            <UniformGrid x:Name="Row" IsItemsHost="True" Rows="1" KeyboardNavigation.TabIndex="1" KeyboardNavigation.DirectionalNavigation="Contained"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="TabStripPlacement" Value="Left">
+                                <Setter TargetName="Row" Property="Rows" Value="0"/>
+                                <Setter TargetName="Row" Property="Columns" Value="1"/>
+                                <Setter TargetName="Row" Property="VerticalAlignment" Value="Top"/>
+                            </Trigger>
+                            <Trigger Property="TabStripPlacement" Value="Right">
+                                <Setter TargetName="Row" Property="Rows" Value="0"/>
+                                <Setter TargetName="Row" Property="Columns" Value="1"/>
+                                <Setter TargetName="Row" Property="VerticalAlignment" Value="Top"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="TabMark" TargetType="TabItem">
+            <Setter Property="Foreground" Value="{DynamicResource AppMuted}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="TabItem">
+                        <Grid Background="Transparent">
+                            <Border x:Name="Back" CornerRadius="6" Margin="2"/>
+                            <Border x:Name="Line" Background="{DynamicResource AppAccent}" CornerRadius="1.5" Height="3" Margin="18,0" VerticalAlignment="Bottom" Visibility="Hidden"/>
+                            <StackPanel x:Name="Words" Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="4,11">
+                                <TextBlock x:Name="Icon" Text="{TemplateBinding Tag}" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="16" VerticalAlignment="Center" HorizontalAlignment="Center" Margin="0,0,8,0"/>
+                                <TextBlock x:Name="Label" Text="{TemplateBinding Header}" FontSize="14" FontWeight="SemiBold" TextWrapping="Wrap" TextAlignment="Center" VerticalAlignment="Center"/>
                             </StackPanel>
-                        </DataTemplate>
-                    </ComboBox.ItemTemplate>
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <DataTrigger Binding="{Binding TabStripPlacement, RelativeSource={RelativeSource AncestorType=TabControl}}" Value="Bottom">
+                                <Setter TargetName="Line" Property="VerticalAlignment" Value="Top"/>
+                            </DataTrigger>
+                            <DataTrigger Binding="{Binding TabStripPlacement, RelativeSource={RelativeSource AncestorType=TabControl}}" Value="Left">
+                                <Setter TargetName="Words" Property="Orientation" Value="Vertical"/>
+                                <Setter TargetName="Icon" Property="Margin" Value="0,0,0,5"/>
+                                <Setter TargetName="Icon" Property="FontSize" Value="20"/>
+                                <Setter TargetName="Label" Property="FontSize" Value="12"/>
+                                <Setter TargetName="Label" Property="MaxWidth" Value="84"/>
+                                <Setter TargetName="Words" Property="Margin" Value="12,14"/>
+                                <Setter TargetName="Line" Property="Height" Value="NaN"/>
+                                <Setter TargetName="Line" Property="Width" Value="3"/>
+                                <Setter TargetName="Line" Property="Margin" Value="0,16"/>
+                                <Setter TargetName="Line" Property="VerticalAlignment" Value="Stretch"/>
+                                <Setter TargetName="Line" Property="HorizontalAlignment" Value="Right"/>
+                            </DataTrigger>
+                            <DataTrigger Binding="{Binding TabStripPlacement, RelativeSource={RelativeSource AncestorType=TabControl}}" Value="Right">
+                                <Setter TargetName="Words" Property="Orientation" Value="Vertical"/>
+                                <Setter TargetName="Icon" Property="Margin" Value="0,0,0,5"/>
+                                <Setter TargetName="Icon" Property="FontSize" Value="20"/>
+                                <Setter TargetName="Label" Property="FontSize" Value="12"/>
+                                <Setter TargetName="Label" Property="MaxWidth" Value="84"/>
+                                <Setter TargetName="Words" Property="Margin" Value="12,14"/>
+                                <Setter TargetName="Line" Property="Height" Value="NaN"/>
+                                <Setter TargetName="Line" Property="Width" Value="3"/>
+                                <Setter TargetName="Line" Property="Margin" Value="0,16"/>
+                                <Setter TargetName="Line" Property="VerticalAlignment" Value="Stretch"/>
+                                <Setter TargetName="Line" Property="HorizontalAlignment" Value="Left"/>
+                            </DataTrigger>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Back" Property="Background" Value="{DynamicResource AppBackground}"/>
+                                <Setter Property="Foreground" Value="{DynamicResource AppText}"/>
+                            </Trigger>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="Line" Property="Visibility" Value="Visible"/>
+                                <Setter TargetName="Back" Property="Background" Value="{DynamicResource AppBackground}"/>
+                                <Setter TargetName="Icon" Property="Foreground" Value="{DynamicResource AppAccent}"/>
+                                <Setter Property="Foreground" Value="{DynamicResource AppText}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="Page" TargetType="ScrollViewer">
+            <Setter Property="VerticalScrollBarVisibility" Value="Auto"/>
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="Visibility" Value="Hidden"/>
+        </Style>
+    </Window.Resources>
+    <Grid x:Name="Shell">
+    <DockPanel>
+        <TabControl x:Name="Tabs" Style="{StaticResource TabRow}" ItemContainerStyle="{StaticResource TabMark}" DockPanel.Dock="Top" SelectionChanged="Tabs_Changed"
+                    ToolTip="{local:T tabs.move}" ToolTipService.InitialShowDelay="1500" AutomationProperties.Name="{local:T app.title}"
+                    PreviewMouseLeftButtonDown="Tabs_Press" PreviewMouseMove="Tabs_Drag" PreviewMouseLeftButtonUp="Tabs_Release" LostMouseCapture="Tabs_Lost">
+            <TabControl.ContextMenu>
+                <ContextMenu>
+                    <MenuItem Header="{local:T tabs.top}" Tag="Top" Click="TabsSide_Click"/>
+                    <MenuItem Header="{local:T tabs.left}" Tag="Left" Click="TabsSide_Click"/>
+                    <MenuItem Header="{local:T tabs.right}" Tag="Right" Click="TabsSide_Click"/>
+                    <MenuItem Header="{local:T tabs.bottom}" Tag="Bottom" Click="TabsSide_Click"/>
+                </ContextMenu>
+            </TabControl.ContextMenu>
+            <TabItem x:Name="RenderingTab" Header="{local:T tab.rendering}" Tag="&#xE768;" AutomationProperties.Name="{local:T tab.rendering}"/>
+            <TabItem x:Name="FsrTab" Header="{local:T tab.fsr}" Tag="&#xE8B3;" AutomationProperties.Name="{local:T tab.fsr}"/>
+            <TabItem x:Name="InfoTab" Header="{local:T tab.info}" Tag="&#xE946;" AutomationProperties.Name="{local:T tab.info}"/>
+        </TabControl>
+
+        <DockPanel Margin="20,16">
+        <StackPanel DockPanel.Dock="Top" Margin="0,0,0,16">
+            <TextBlock Text="{local:T main.sourceWindow}" Margin="0,0,0,6" FontWeight="SemiBold"/>
+            <DockPanel>
+                <Button DockPanel.Dock="Right" x:Name="RefreshButton" Content="{local:T main.refresh}" Margin="8,0,0,0" Click="Refresh_Click"/>
+                <ComboBox x:Name="WindowList" DisplayMemberPath="Label" AutomationProperties.Name="{local:T main.sourceWindow}"
+                          HorizontalAlignment="Stretch" DropDownOpened="WindowList_DropDownOpened"/>
+            </DockPanel>
+        </StackPanel>
+
+        <!-- Below every page: what is going on, and the switch. -->
+        <StackPanel DockPanel.Dock="Bottom" Margin="0,16,0,0">
+            <Border Background="{DynamicResource AppSurface}" Padding="16,12" CornerRadius="8">
+                <StackPanel>
+                    <TextBlock x:Name="StateText" Text="Frame Generation off" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                    <UniformGrid Columns="3" Margin="0,8,0,0">
+                        <StackPanel>
+                            <TextBlock Text="{local:T stat.source}" Foreground="{DynamicResource AppMuted}"/>
+                            <TextBlock x:Name="SourceText" Text="—" FontSize="22"/>
+                        </StackPanel>
+                        <StackPanel>
+                            <TextBlock Text="{local:T stat.generated}" Foreground="{DynamicResource AppMuted}"/>
+                            <TextBlock x:Name="GeneratedText" Text="—" FontSize="22"/>
+                        </StackPanel>
+                        <StackPanel>
+                            <TextBlock Text="{local:T stat.actual}" Foreground="{DynamicResource AppMuted}"/>
+                            <TextBlock x:Name="ActualText" Text="—" FontSize="22"/>
+                        </StackPanel>
+                    </UniformGrid>
+                    <TextBlock x:Name="EffectsText" TextWrapping="Wrap" Foreground="{DynamicResource AppMuted}" Margin="0,6,0,0"/>
+                </StackPanel>
+            </Border>
+            <Button x:Name="ToggleButton" Content="Turn Frame Generation on" HorizontalAlignment="Stretch"
+                    Background="{DynamicResource AppAccent}" Foreground="{DynamicResource AppAccentText}" FontWeight="SemiBold"
+                    Margin="0,12,0,0" Height="42" Click="Toggle_Click"/>
+            <TextBlock x:Name="HotkeyText" Text="{local:T hotkey.toggles}" Margin="0,6,0,0" Foreground="{DynamicResource AppMuted}"/>
+        </StackPanel>
+
+        <!-- All pages lie on top of each other, so the window keeps its height when another one is chosen. -->
+        <Grid x:Name="Pages">
+        <ScrollViewer x:Name="RenderingPage" Style="{StaticResource Page}">
+        <StackPanel Margin="0,0,4,0">
+            <UniformGrid x:Name="FeatureGrid" Columns="1">
+                <CheckBox x:Name="FrameGenerationSwitch" Content="{local:T main.frameGeneration}" IsChecked="True"
+                          Checked="Feature_Changed" Unchecked="Feature_Changed"/>
+            </UniformGrid>
+            <UniformGrid x:Name="HardwareGrid" Columns="2" Margin="0,12,0,0">
+                <StackPanel Margin="0,0,8,0">
+                    <TextBlock Text="{local:T main.gpu}" FontWeight="SemiBold" Margin="0,0,0,6"/>
+                    <ComboBox x:Name="GpuList" AutomationProperties.Name="{local:T main.gpu}" DisplayMemberPath="Label"
+                              SelectionChanged="Gpu_Changed"/>
+                </StackPanel>
+                <StackPanel Margin="8,0,0,0">
+                    <TextBlock Text="{local:T main.engine}" FontWeight="SemiBold" Margin="0,0,0,6"/>
+                    <ComboBox x:Name="EngineList" AutomationProperties.Name="{local:T main.engine}" SelectedIndex="0"
+                              SelectionChanged="Gpu_Changed">
+                        <ComboBoxItem Content="{local:T engine.auto}" Tag="auto"/>
+                        <ComboBoxItem x:Name="TensorRtItem" Content="{local:T engine.tensorrt}" Tag="tensorrt"/>
+                        <ComboBoxItem Content="{local:T engine.dml}" Tag="dml"/>
+                    </ComboBox>
+                </StackPanel>
+            </UniformGrid>
+            <StackPanel x:Name="InstallPanel" Margin="0,10,0,0" Visibility="Collapsed">
+                <Button x:Name="InstallButton" HorizontalAlignment="Stretch" Click="Install_Click"
+                        ToolTip="{local:T install.tip}"/>
+                <TextBlock x:Name="InstallText" TextWrapping="Wrap" Foreground="{DynamicResource AppMuted}" Margin="0,6,0,0"/>
+            </StackPanel>
+            <UniformGrid x:Name="OptionsGrid" Columns="2" Margin="0,14,0,0">
+                <StackPanel Margin="0,0,8,12">
+                    <TextBlock Text="{local:T main.cadence}" FontWeight="SemiBold" Margin="0,0,0,6"/>
+                    <ComboBox x:Name="TargetList" AutomationProperties.Name="{local:T main.cadence}"
+                              SelectionChanged="Option_Changed"/>
+                </StackPanel>
+                <StackPanel Margin="8,0,0,12">
+                    <TextBlock Text="{local:T main.multiplier}" FontWeight="SemiBold" Margin="0,0,0,6"/>
+                    <ComboBox x:Name="FactorList" AutomationProperties.Name="{local:T main.multiplier}"
+                              SelectedIndex="0" SelectionChanged="Option_Changed">
+                        <ComboBoxItem Content="2×" Tag="2"/>
+                        <ComboBoxItem Content="3×" Tag="3"/>
+                        <ComboBoxItem Content="4×" Tag="4"/>
+                        <ComboBoxItem Content="5×" Tag="5"/>
+                        <ComboBoxItem Content="6×" Tag="6"/>
+                        <ComboBoxItem Content="8×" Tag="8"/>
+                        <ComboBoxItem Content="10×" Tag="10"/>
+                    </ComboBox>
+                </StackPanel>
+                <StackPanel Margin="0,0,8,0">
+                    <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+                        <TextBlock Text="{local:T main.model}" FontWeight="SemiBold"/>
+                        <TextBlock x:Name="ModelInfoIcon" Text="&#xE946;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="14"
+                                   Foreground="{DynamicResource AppAccent}" Margin="8,2,0,0" Background="Transparent" ToolTipService.InitialShowDelay="150"
+                                   AutomationProperties.Name="{local:T main.modelInfo}"/>
+                    </StackPanel>
+                    <ComboBox x:Name="ModelList" AutomationProperties.Name="{local:T main.model}" SelectionChanged="Model_Changed">
+                        <ComboBox.ItemTemplate>
+                            <DataTemplate>
+                                <StackPanel Orientation="Horizontal" Background="Transparent">
+                                    <TextBlock Text="{Binding Label}" MinWidth="110"/>
+                                    <TextBlock Text="&#xE946;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="13"
+                                               Margin="8,2,0,0" Background="Transparent" ToolTip="{Binding Tip}"
+                                               ToolTipService.InitialShowDelay="150" ToolTipService.ShowOnDisabled="True"/>
+                                </StackPanel>
+                            </DataTemplate>
+                        </ComboBox.ItemTemplate>
+                    </ComboBox>
+                </StackPanel>
+                <StackPanel Margin="8,0,0,0">
+                    <TextBlock Text="{local:T main.profile}" FontWeight="SemiBold" Margin="0,0,0,6"/>
+                    <ComboBox x:Name="ProfileList" AutomationProperties.Name="{local:T main.profile}" SelectedIndex="0"
+                              SelectionChanged="Option_Changed">
+                        <ComboBoxItem Content="{local:T profile.auto}" Tag="auto"/>
+                        <ComboBoxItem Content="{local:T profile.performance}" Tag="performance"/>
+                        <ComboBoxItem Content="{local:T profile.balanced}" Tag="balanced"/>
+                        <ComboBoxItem Content="{local:T profile.quality}" Tag="quality"/>
+                    </ComboBox>
+                </StackPanel>
+            </UniformGrid>
+            <TextBlock x:Name="ModelNote" TextWrapping="Wrap" Foreground="{DynamicResource AppWarning}" Margin="0,8,0,0" Visibility="Collapsed"/>
+            <UniformGrid x:Name="FilterGrid" Columns="2" Margin="0,14,0,0">
+                <CheckBox x:Name="SceneSwitch" AutomationProperties.Name="{local:T main.scene}" IsChecked="True"
+                          Checked="Option_Changed" Unchecked="Option_Changed">
+                    <TextBlock Text="{local:T main.scene}" TextWrapping="Wrap"/>
+                </CheckBox>
+                <CheckBox x:Name="DuplicateSwitch" AutomationProperties.Name="{local:T main.duplicates}"
+                          ToolTip="{local:T main.duplicates.tip}"
+                          Checked="Option_Changed" Unchecked="Option_Changed">
+                    <TextBlock Text="{local:T main.duplicates}" TextWrapping="Wrap"/>
+                </CheckBox>
+            </UniformGrid>
+            <UniformGrid x:Name="HudGrid" Columns="2" Margin="0,10,0,0">
+                <CheckBox x:Name="HudSwitch" AutomationProperties.Name="{local:T main.hud}" VerticalAlignment="Center"
+                          Checked="Hud_Changed" Unchecked="Hud_Changed" ToolTip="{local:T main.hud.tip}">
+                    <TextBlock Text="{local:T main.hud}" TextWrapping="Wrap"/>
+                </CheckBox>
+                <ComboBox x:Name="HudList" AutomationProperties.Name="{local:T main.hud.corner}" SelectedIndex="0"
+                          Margin="8,0,0,0" SelectionChanged="Hud_Changed">
+                    <ComboBoxItem Content="{local:T hud.topLeft}" Tag="TopLeft"/>
+                    <ComboBoxItem Content="{local:T hud.topRight}" Tag="TopRight"/>
+                    <ComboBoxItem Content="{local:T hud.bottomLeft}" Tag="BottomLeft"/>
+                    <ComboBoxItem Content="{local:T hud.bottomRight}" Tag="BottomRight"/>
                 </ComboBox>
-            </StackPanel>
-            <StackPanel Margin="8,0,0,0">
-                <TextBlock Text="{local:T main.profile}" FontWeight="SemiBold" Margin="0,0,0,6"/>
-                <ComboBox x:Name="ProfileList" AutomationProperties.Name="{local:T main.profile}" SelectedIndex="0"
-                          SelectionChanged="Option_Changed">
-                    <ComboBoxItem Content="{local:T profile.auto}" Tag="auto"/>
-                    <ComboBoxItem Content="{local:T profile.performance}" Tag="performance"/>
-                    <ComboBoxItem Content="{local:T profile.balanced}" Tag="balanced"/>
-                    <ComboBoxItem Content="{local:T profile.quality}" Tag="quality"/>
-                </ComboBox>
-            </StackPanel>
-        </UniformGrid>
-        <TextBlock x:Name="ModelNote" TextWrapping="Wrap" Foreground="{DynamicResource AppWarning}" Margin="0,8,0,0" Visibility="Collapsed"/>
-        <UniformGrid x:Name="PictureGrid" Columns="2" Margin="0,14,0,0">
-            <StackPanel Margin="0,0,8,0">
-                <TextBlock Text="{local:T main.crop}" FontWeight="SemiBold" Margin="0,0,0,6"/>
-                <ComboBox x:Name="AspectList" AutomationProperties.Name="{local:T main.crop}" SelectedIndex="0"
-                          ToolTip="{local:T main.crop.tip}"
-                          SelectionChanged="Option_Changed">
-                    <ComboBoxItem Content="{local:T crop.original}" Tag="Off"/>
-                    <ComboBoxItem Content="21:9" Tag="Ultrawide21By9"/>
-                    <ComboBoxItem Content="2.35:1" Tag="Cinema235"/>
-                    <ComboBoxItem Content="2.39:1" Tag="Cinema239"/>
-                </ComboBox>
-            </StackPanel>
-            <StackPanel Margin="8,0,0,0">
-                <CheckBox x:Name="BlackBarsSwitch" Content="{local:T main.blackBars}"
-                          Margin="0,18,0,0" Checked="Option_Changed" Unchecked="Option_Changed"/>
-                <CheckBox x:Name="FsrZoomSwitch" Content="{local:T main.fsrZoom}"
-                          Margin="0,8,0,0" Checked="Option_Changed" Unchecked="Option_Changed"
-                          ToolTip="{local:T main.fsrZoom.tip}"/>
-            </StackPanel>
-        </UniformGrid>
-        <UniformGrid x:Name="FilterGrid" Columns="2" Margin="0,10,0,0">
-            <CheckBox x:Name="SceneSwitch" Content="{local:T main.scene}" IsChecked="True"
-                      Checked="Option_Changed" Unchecked="Option_Changed"/>
-            <CheckBox x:Name="DuplicateSwitch" Content="{local:T main.duplicates}"
-                      ToolTip="{local:T main.duplicates.tip}"
-                      Checked="Option_Changed" Unchecked="Option_Changed"/>
-        </UniformGrid>
-        <UniformGrid x:Name="FeatureGrid" Columns="2" Margin="0,10,0,0">
-            <CheckBox x:Name="FrameGenerationSwitch" Content="{local:T main.frameGeneration}" IsChecked="True"
-                      Checked="Feature_Changed" Unchecked="Feature_Changed"/>
-            <CheckBox x:Name="UpscaleSwitch" Content="{local:T main.upscale}"
-                      Checked="Feature_Changed" Unchecked="Feature_Changed"
-                      ToolTip="{local:T main.upscale.tip}"/>
-        </UniformGrid>
-        <Grid x:Name="SharpenGrid" Margin="0,10,0,0">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="Auto"/>
-                <ColumnDefinition Width="*" MinWidth="80"/>
-                <ColumnDefinition Width="46"/>
-                <ColumnDefinition Width="Auto"/>
-            </Grid.ColumnDefinitions>
-            <CheckBox x:Name="SharpenSwitch" Content="{local:T main.sharpen}" VerticalAlignment="Center"
-                      Checked="Sharpen_Changed" Unchecked="Sharpen_Changed"
-                      ToolTip="{local:T main.sharpen.tip}"/>
-            <Slider Grid.Column="1" x:Name="SharpenSlider" Minimum="0" Maximum="200" Value="50"
-                    TickFrequency="5" IsSnapToTickEnabled="True" SmallChange="5" LargeChange="10"
-                    Margin="12,0,8,0" VerticalAlignment="Center" AutomationProperties.Name="{local:T main.sharpen.strength}"
-                    ValueChanged="SharpenSlider_Changed"/>
-            <TextBlock Grid.Column="2" x:Name="SharpenValue" Text="50 %" VerticalAlignment="Center"/>
-            <StackPanel Grid.Column="3" Orientation="Horizontal">
-                <Button Content="{local:T main.sharpen.low}" Tag="25" Padding="10,2" Click="SharpenPreset_Click"/>
-                <Button Content="{local:T main.sharpen.medium}" Tag="50" Padding="10,2" Margin="4,0,0,0" Click="SharpenPreset_Click"/>
-                <Button Content="{local:T main.sharpen.high}" Tag="80" Padding="10,2" Margin="4,0,0,0" Click="SharpenPreset_Click"/>
-            </StackPanel>
+            </UniformGrid>
+            <TextBlock x:Name="DetailText" TextWrapping="Wrap" Foreground="{DynamicResource AppMuted}" Margin="0,14,0,0"/>
+            <TextBlock x:Name="GpuText" TextWrapping="Wrap" Foreground="{DynamicResource AppMuted}" Margin="0,6,0,0"/>
+        </StackPanel>
+        </ScrollViewer>
+
+        <ScrollViewer x:Name="FsrPage" Style="{StaticResource Page}">
+        <StackPanel Margin="0,0,4,0">
+            <Grid x:Name="SharpenGrid">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*" MinWidth="80"/>
+                    <ColumnDefinition Width="46"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <CheckBox x:Name="SharpenSwitch" Content="{local:T main.sharpen}" VerticalAlignment="Center"
+                          Checked="Sharpen_Changed" Unchecked="Sharpen_Changed"
+                          ToolTip="{local:T main.sharpen.tip}"/>
+                <Slider Grid.Column="1" x:Name="SharpenSlider" Minimum="0" Maximum="200" Value="50"
+                        TickFrequency="5" IsSnapToTickEnabled="True" SmallChange="5" LargeChange="10"
+                        Margin="12,0,8,0" VerticalAlignment="Center" AutomationProperties.Name="{local:T main.sharpen.strength}"
+                        ValueChanged="SharpenSlider_Changed"/>
+                <TextBlock Grid.Column="2" x:Name="SharpenValue" Text="50 %" VerticalAlignment="Center"/>
+                <StackPanel Grid.Column="3" Orientation="Horizontal">
+                    <Button Content="{local:T main.sharpen.low}" Tag="25" Padding="10,2" Click="SharpenPreset_Click"/>
+                    <Button Content="{local:T main.sharpen.medium}" Tag="50" Padding="10,2" Margin="4,0,0,0" Click="SharpenPreset_Click"/>
+                    <Button Content="{local:T main.sharpen.high}" Tag="80" Padding="10,2" Margin="4,0,0,0" Click="SharpenPreset_Click"/>
+                </StackPanel>
+            </Grid>
+            <TextBlock x:Name="SharpenNote" Margin="0,4,0,0" TextWrapping="Wrap" Foreground="{DynamicResource AppMuted}"
+                       Text="{local:T main.sharpen.note}"/>
+            <UniformGrid x:Name="PictureGrid" Columns="2" Margin="0,18,0,0">
+                <StackPanel Margin="0,0,8,0">
+                    <TextBlock Text="{local:T main.crop}" FontWeight="SemiBold" Margin="0,0,0,6"/>
+                    <ComboBox x:Name="AspectList" AutomationProperties.Name="{local:T main.crop}" SelectedIndex="0"
+                              ToolTip="{local:T main.crop.tip}"
+                              SelectionChanged="Option_Changed">
+                        <ComboBoxItem Content="{local:T crop.original}" Tag="Off"/>
+                        <ComboBoxItem Content="21:9" Tag="Ultrawide21By9"/>
+                        <ComboBoxItem Content="2.35:1" Tag="Cinema235"/>
+                        <ComboBoxItem Content="2.39:1" Tag="Cinema239"/>
+                    </ComboBox>
+                </StackPanel>
+                <StackPanel Margin="8,0,0,0">
+                    <CheckBox x:Name="BlackBarsSwitch" AutomationProperties.Name="{local:T main.blackBars}"
+                              Margin="0,18,0,0" Checked="Option_Changed" Unchecked="Option_Changed">
+                        <TextBlock Text="{local:T main.blackBars}" TextWrapping="Wrap"/>
+                    </CheckBox>
+                    <CheckBox x:Name="FsrZoomSwitch" AutomationProperties.Name="{local:T main.fsrZoom}"
+                              Margin="0,8,0,0" Checked="Option_Changed" Unchecked="Option_Changed"
+                              ToolTip="{local:T main.fsrZoom.tip}">
+                        <TextBlock Text="{local:T main.fsrZoom}" TextWrapping="Wrap"/>
+                    </CheckBox>
+                </StackPanel>
+            </UniformGrid>
+            <UniformGrid x:Name="UpscaleGrid" Columns="1" Margin="0,18,0,0">
+                <CheckBox x:Name="UpscaleSwitch" AutomationProperties.Name="{local:T main.upscale}"
+                          Checked="Feature_Changed" Unchecked="Feature_Changed"
+                          ToolTip="{local:T main.upscale.tip}">
+                    <TextBlock Text="{local:T main.upscale}" TextWrapping="Wrap"/>
+                </CheckBox>
+            </UniformGrid>
+        </StackPanel>
+        </ScrollViewer>
+
+        <ScrollViewer x:Name="InfoPage" Style="{StaticResource Page}">
+        <StackPanel Margin="0,0,4,0">
+            <TextBlock x:Name="NameText" Text="{local:T app.title}" FontSize="22" FontWeight="SemiBold" TextWrapping="Wrap"/>
+            <TextBlock x:Name="VersionText" Foreground="{DynamicResource AppMuted}" Margin="0,2,0,0"/>
+            <UniformGrid x:Name="AppearanceGrid" Columns="2" Margin="0,16,0,0">
+                <StackPanel Margin="0,0,8,0">
+                    <TextBlock Text="{local:T main.theme}" FontWeight="SemiBold" Margin="0,0,0,6"/>
+                    <ComboBox x:Name="ThemeList" AutomationProperties.Name="{local:T main.theme}" SelectionChanged="Theme_Changed"/>
+                </StackPanel>
+                <StackPanel Margin="8,0,0,0">
+                    <TextBlock Text="{local:T main.language}" FontWeight="SemiBold" Margin="0,0,0,6"/>
+                    <ComboBox x:Name="LanguageList" AutomationProperties.Name="{local:T main.language}" SelectionChanged="Language_Changed"/>
+                </StackPanel>
+            </UniformGrid>
+            <TextBlock Text="{local:T main.system}" FontWeight="SemiBold" Margin="0,18,0,0"/>
+            <TextBlock x:Name="SystemText" TextWrapping="Wrap" Foreground="{DynamicResource AppMuted}" Margin="0,4,0,0"
+                       AutomationProperties.Name="{local:T main.systemInfo}"/>
+            <WrapPanel Margin="0,16,0,0">
+                <Button x:Name="AboutButton" Content="{local:T main.about}" Margin="0,0,8,8" Click="About_Click"/>
+                <Button x:Name="BenchmarkButton" Content="{local:T main.benchmark}" Margin="0,0,8,8"
+                        Click="Benchmark_Click" ToolTip="{local:T main.benchmark.tip}"/>
+                <Button x:Name="DiagnosticsButton" Content="{local:T main.diagnostics}" Margin="0,0,8,8"
+                        Click="Diagnostics_Click" ToolTip="{local:T main.diagnostics.tip}"/>
+            </WrapPanel>
+        </StackPanel>
+        </ScrollViewer>
         </Grid>
-        <TextBlock x:Name="SharpenNote" Margin="0,4,0,0" TextWrapping="Wrap" Foreground="{DynamicResource AppMuted}"
-                   Text="{local:T main.sharpen.note}"/>
-        <UniformGrid x:Name="HudGrid" Columns="2" Margin="0,10,0,0">
-            <CheckBox x:Name="HudSwitch" Content="{local:T main.hud}" VerticalAlignment="Center"
-                      Checked="Hud_Changed" Unchecked="Hud_Changed" ToolTip="{local:T main.hud.tip}"/>
-            <ComboBox x:Name="HudList" AutomationProperties.Name="{local:T main.hud.corner}" SelectedIndex="0"
-                      Margin="8,0,0,0" SelectionChanged="Hud_Changed">
-                <ComboBoxItem Content="{local:T hud.topLeft}" Tag="TopLeft"/>
-                <ComboBoxItem Content="{local:T hud.topRight}" Tag="TopRight"/>
-                <ComboBoxItem Content="{local:T hud.bottomLeft}" Tag="BottomLeft"/>
-                <ComboBoxItem Content="{local:T hud.bottomRight}" Tag="BottomRight"/>
-            </ComboBox>
-        </UniformGrid>
-
-        <Button x:Name="ToggleButton" Content="Turn Frame Generation on" HorizontalAlignment="Stretch"
-                Background="{DynamicResource AppAccent}" Foreground="{DynamicResource AppAccentText}" FontWeight="SemiBold"
-                Margin="0,20,0,0" Height="42" Click="Toggle_Click"/>
-        <TextBlock x:Name="HotkeyText" Text="{local:T hotkey.toggles}" Margin="0,7,0,0" Foreground="{DynamicResource AppMuted}"/>
-
-        <Border Background="{DynamicResource AppSurface}" Margin="0,18,0,0" Padding="16" CornerRadius="8">
-            <StackPanel>
-                <TextBlock x:Name="StateText" Text="Frame Generation off" FontWeight="SemiBold" TextWrapping="Wrap"/>
-                <UniformGrid Columns="3" Margin="0,10,0,8">
-                    <StackPanel>
-                        <TextBlock Text="{local:T stat.source}" Foreground="{DynamicResource AppMuted}"/>
-                        <TextBlock x:Name="SourceText" Text="—" FontSize="25"/>
-                    </StackPanel>
-                    <StackPanel>
-                        <TextBlock Text="{local:T stat.generated}" Foreground="{DynamicResource AppMuted}"/>
-                        <TextBlock x:Name="GeneratedText" Text="—" FontSize="25"/>
-                    </StackPanel>
-                    <StackPanel>
-                        <TextBlock Text="{local:T stat.actual}" Foreground="{DynamicResource AppMuted}"/>
-                        <TextBlock x:Name="ActualText" Text="—" FontSize="25"/>
-                    </StackPanel>
-                </UniformGrid>
-                <TextBlock x:Name="DetailText" TextWrapping="Wrap" Foreground="{DynamicResource AppMuted}"
-                           Text="Select a window to begin."/>
-                <TextBlock x:Name="EffectsText" TextWrapping="Wrap" Foreground="{DynamicResource AppMuted}" Margin="0,6,0,0"/>
-                <TextBlock x:Name="GpuText" TextWrapping="Wrap" Foreground="{DynamicResource AppMuted}" Margin="0,6,0,0"/>
-            </StackPanel>
-        </Border>
-        <DockPanel Margin="0,14,0,0">
-            <StackPanel DockPanel.Dock="Right" Margin="12,0,0,0">
-                <Button x:Name="AboutButton" Content="{local:T main.about}" HorizontalAlignment="Stretch" Click="About_Click"/>
-                <Button x:Name="BenchmarkButton" Content="{local:T main.benchmark}" HorizontalAlignment="Stretch" Margin="0,8,0,0"
-                        Click="Benchmark_Click"
-                        ToolTip="{local:T main.benchmark.tip}"/>
-                <Button x:Name="DiagnosticsButton" Content="{local:T main.diagnostics}" HorizontalAlignment="Stretch" Margin="0,8,0,0"
-                        Click="Diagnostics_Click"
-                        ToolTip="{local:T main.diagnostics.tip}"/>
-            </StackPanel>
-            <StackPanel>
-                <TextBlock Text="{local:T main.system}" FontWeight="SemiBold"/>
-                <TextBlock x:Name="SystemText" TextWrapping="Wrap" Foreground="{DynamicResource AppMuted}" Margin="0,4,0,0"
-                           AutomationProperties.Name="{local:T main.systemInfo}"/>
-            </StackPanel>
         </DockPanel>
-        <UniformGrid x:Name="AppearanceGrid" Columns="2" Margin="0,16,0,0">
-            <StackPanel Margin="0,0,8,0">
-                <TextBlock Text="{local:T main.theme}" FontWeight="SemiBold" Margin="0,0,0,6"/>
-                <ComboBox x:Name="ThemeList" AutomationProperties.Name="{local:T main.theme}" SelectionChanged="Theme_Changed"/>
-            </StackPanel>
-            <StackPanel Margin="8,0,0,0">
-                <TextBlock Text="{local:T main.language}" FontWeight="SemiBold" Margin="0,0,0,6"/>
-                <ComboBox x:Name="LanguageList" AutomationProperties.Name="{local:T main.language}" SelectionChanged="Language_Changed"/>
-            </StackPanel>
-        </UniformGrid>
-    </StackPanel>
-    </ScrollViewer>
+    </DockPanel>
+
+    <!-- Shown while the row of tabs is being moved: the side it will go to. -->
+    <Border x:Name="DropMark" Background="{DynamicResource AppAccent}" Opacity=".35" CornerRadius="8" Margin="6" IsHitTestVisible="False" Visibility="Collapsed"/>
+    </Grid>
 </Window>

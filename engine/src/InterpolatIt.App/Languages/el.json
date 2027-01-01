@@ -1,5 +1,13 @@
 {
   "app.title": "AI Video Frame Generation",
+  "tab.rendering": "Απόδοση",
+  "tab.fsr": "FSR",
+  "tab.info": "Πληροφορίες",
+  "tabs.move": "Κρατήστε πατημένο για να μετακινήσετε τις καρτέλες σε άλλη πλευρά του παραθύρου",
+  "tabs.top": "Καρτέλες επάνω",
+  "tabs.left": "Καρτέλες αριστερά",
+  "tabs.right": "Καρτέλες δεξιά",
+  "tabs.bottom": "Καρτέλες κάτω",
   "main.sourceWindow": "Παράθυρο προέλευσης",
   "main.refresh": "Ανανέωση",
   "main.gpu": "Κάρτα γραφικών",

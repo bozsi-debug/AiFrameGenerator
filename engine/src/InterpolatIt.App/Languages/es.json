@@ -1,5 +1,13 @@
 {
   "app.title": "AI Video Frame Generation",
+  "tab.rendering": "Renderizado",
+  "tab.fsr": "FSR",
+  "tab.info": "Info",
+  "tabs.move": "Mantén pulsado para mover las pestañas a otro lado de la ventana",
+  "tabs.top": "Pestañas arriba",
+  "tabs.left": "Pestañas a la izquierda",
+  "tabs.right": "Pestañas a la derecha",
+  "tabs.bottom": "Pestañas abajo",
   "main.sourceWindow": "Ventana de origen",
   "main.refresh": "Actualizar",
   "main.gpu": "Tarjeta gráfica",

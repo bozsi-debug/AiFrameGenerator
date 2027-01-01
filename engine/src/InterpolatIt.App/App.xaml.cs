@@ -55,14 +55,20 @@ public sealed record StartupOptions(string? StartOnTitle, string? LogPath, doubl
     /// <summary><c>--enhance</c>: start with "Clean up compressed video" switched on.</summary>
     public bool Enhance { get; init; }
 
-    /// <summary><c>--render-windows FOLDER</c>: draw the main window and the About window into PNG files
-    /// without showing them anywhere, then exit. For looking at the layout from a script.</summary>
+    /// <summary><c>--render-windows FOLDER [--width N]</c>: draw every page of the main window, with the tabs on every
+    /// side, into PNG files without showing them anywhere, then exit. For looking at the layout from a script.</summary>
     public string? RenderWindowsTo { get; init; }
+    public int RenderWidth { get; init; }
+
+    /// <summary><c>--tab rendering|fsr|info</c> and <c>--tabs top|left|right|bottom</c>: the page to open with, and the side of the tabs.</summary>
+    public string? Tab { get; init; }
+    public string? Tabs { get; init; }
 
     /// <summary><c>--benchmark [dml|tensorrt]</c>: runs the benchmark at start (all engines unless one is named).</summary>
     public string? Benchmark { get; init; }
 
-    /// <summary><c>--open-at X,Y</c>: open on the display at that point instead of the one with the mouse pointer.</summary>
+    /// <summary><c>--open-at X,Y</c>: open on the display at that point instead of the one with the mouse pointer,
+    /// without taking the keyboard from the window in use. For tests.</summary>
     public Point? OpenAt { get; init; }
 
     /// <summary>Nobody is watching: an error is logged and ends the run instead of waiting in a message box.</summary>
@@ -105,6 +111,9 @@ public sealed record StartupOptions(string? StartOnTitle, string? LogPath, doubl
             NoSettings = args.Any(a => a.Equals("--no-settings", StringComparison.OrdinalIgnoreCase)),
             Enhance = args.Any(a => a.Equals("--enhance", StringComparison.OrdinalIgnoreCase)),
             RenderWindowsTo = Value("render-windows"),
+            RenderWidth = int.TryParse(Value("width"), out int width) ? Math.Clamp(width, 300, 4000) : 704,
+            Tab = Value("tab"),
+            Tabs = Value("tabs"),
             OpenAt = at.Length == 2 && int.TryParse(at[0], out int left) && int.TryParse(at[1], out int top) ? new Point(left, top) : null,
             Benchmark = args.Contains("--benchmark", StringComparer.OrdinalIgnoreCase)
                 ? Value("benchmark") is string only && !only.StartsWith("--", StringComparison.Ordinal) ? only : "all" : null,
@@ -140,6 +149,13 @@ public partial class App : Application
         Options = StartupOptions.Parse(e.Args);
         DispatcherUnhandledException += OnUnhandledException;
         base.OnStartup(e);
+        if (Options.RenderWindowsTo is not string folder)
+        {
+            StartupUri = new Uri("MainWindow.xaml", UriKind.Relative);
+            return;
+        }
+        new MainWindow().Render(folder, Options.RenderWidth);
+        Shutdown();
     }
 
     private static void OnUnhandledException(object sender, DispatcherUnhandledExceptionEventArgs e)

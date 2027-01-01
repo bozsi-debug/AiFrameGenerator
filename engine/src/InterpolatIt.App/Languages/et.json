@@ -1,5 +1,13 @@
 {
   "app.title": "AI Video Frame Generation",
+  "tab.rendering": "Renderdamine",
+  "tab.fsr": "FSR",
+  "tab.info": "Teave",
+  "tabs.move": "Hoia all, et viia sakid akna teisele küljele",
+  "tabs.top": "Sakid üleval",
+  "tabs.left": "Sakid vasakul",
+  "tabs.right": "Sakid paremal",
+  "tabs.bottom": "Sakid all",
   "main.sourceWindow": "Allikaaken",
   "main.refresh": "Värskenda",
   "main.gpu": "Graafikakaart",

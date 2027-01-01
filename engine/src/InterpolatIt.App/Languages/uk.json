@@ -1,5 +1,13 @@
 {
   "app.title": "AI Video Frame Generation",
+  "tab.rendering": "Рендеринг",
+  "tab.fsr": "FSR",
+  "tab.info": "Відомості",
+  "tabs.move": "Утримуйте, щоб перенести вкладки на інший бік вікна",
+  "tabs.top": "Вкладки зверху",
+  "tabs.left": "Вкладки зліва",
+  "tabs.right": "Вкладки справа",
+  "tabs.bottom": "Вкладки знизу",
   "main.sourceWindow": "Вихідне вікно",
   "main.refresh": "Оновити",
   "main.gpu": "Відеокарта",

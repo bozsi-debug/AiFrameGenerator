@@ -58,7 +58,7 @@ public partial class MainWindow
         }
         catch (System.Runtime.InteropServices.COMException) { DiagnosticsButton.Content = "Clipboard busy"; }
         var reset = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
-        reset.Tick += (_, _) => { reset.Stop(); DiagnosticsButton.Content = "Copy diagnostics"; };
+        reset.Tick += (_, _) => { reset.Stop(); DiagnosticsButton.Content = Loc.T("main.diagnostics"); };
         reset.Start();
     }
 }

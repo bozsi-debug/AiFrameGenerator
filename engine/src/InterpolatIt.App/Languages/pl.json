@@ -1,5 +1,13 @@
 {
   "app.title": "AI Video Frame Generation",
+  "tab.rendering": "Renderowanie",
+  "tab.fsr": "FSR",
+  "tab.info": "Informacje",
+  "tabs.move": "Przytrzymaj, aby przenieść karty na inną stronę okna",
+  "tabs.top": "Karty u góry",
+  "tabs.left": "Karty po lewej",
+  "tabs.right": "Karty po prawej",
+  "tabs.bottom": "Karty na dole",
   "main.sourceWindow": "Okno źródłowe",
   "main.refresh": "Odśwież",
   "main.gpu": "Karta graficzna",

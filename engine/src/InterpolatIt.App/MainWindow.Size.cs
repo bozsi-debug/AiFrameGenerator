@@ -74,7 +74,7 @@ public partial class MainWindow
         var (work, scale) = ScreenOf(window);
         User32.GetWindowRect(window, out RECT outer);
         User32.GetClientRect(window, out RECT inner);
-        Scroller.MaxHeight = Math.Max(MinHeight / 2, (work.Height * ScreenShare - (outer.Height - inner.Height)) / scale);
+        Shell.MaxHeight = Math.Max(MinHeight / 2, (work.Height * ScreenShare - (outer.Height - inner.Height)) / scale);
     }
 
     /// <summary>The user has resized or maximized the window: from now on its size is theirs.</summary>
@@ -84,7 +84,7 @@ public partial class MainWindow
         _userSized = true;
         SizeChanged -= AutoSized;
         SizeToContent = SizeToContent.Manual;
-        Scroller.MaxHeight = double.PositiveInfinity;
+        Shell.MaxHeight = double.PositiveInfinity;
     }
 
     private void AutoSized(object sender, SizeChangedEventArgs e)

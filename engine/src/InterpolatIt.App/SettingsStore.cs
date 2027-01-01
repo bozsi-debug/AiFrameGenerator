@@ -47,6 +47,11 @@ internal sealed class Settings
     [JsonConverter(typeof(JsonStringEnumConverter))]
     public HudCorner FpsCorner { get; set; }
 
+    /// <summary>The side of the window the tabs are on ("top", "left", "right", "bottom") and the page that was open.
+    /// Absent in settings saved before the window had tabs.</summary>
+    public string? Tabs { get; set; }
+    public string Tab { get; set; } = "rendering";
+
     /// <summary>The window's size when the user last resized it (device-independent pixels); null: fit the content.</summary>
     public double? WindowWidth { get; set; }
     public double? WindowHeight { get; set; }
@@ -80,6 +85,8 @@ internal static class SettingsStore
     {
         if (settings.Cadence is not ("display" or "multiplier" or "fixed"))
             settings.Cadence = settings.TargetFps is null ? "display" : "fixed";
+        // The window without tabs was much taller. Its size does not suit the one with tabs.
+        if (settings.Tabs is null) (settings.Tabs, settings.WindowWidth, settings.WindowHeight) = ("top", null, null);
         if (settings.Cadence == "fixed" && settings.TargetFps is null) settings.Cadence = "display";
         return settings;
     }

@@ -1,5 +1,13 @@
 {
   "app.title": "AI Video Frame Generation",
+  "tab.rendering": "Renderēšana",
+  "tab.fsr": "FSR",
+  "tab.info": "Informācija",
+  "tabs.move": "Turiet nospiestu, lai pārvietotu cilnes uz citu loga malu",
+  "tabs.top": "Cilnes augšā",
+  "tabs.left": "Cilnes pa kreisi",
+  "tabs.right": "Cilnes pa labi",
+  "tabs.bottom": "Cilnes apakšā",
   "main.sourceWindow": "Avota logs",
   "main.refresh": "Atsvaidzināt",
   "main.gpu": "Grafikas karte",

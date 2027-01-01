@@ -1,5 +1,13 @@
 {
   "app.title": "AI Video Frame Generation",
+  "tab.rendering": "Rendering",
+  "tab.fsr": "FSR",
+  "tab.info": "Info",
+  "tabs.move": "Hold inne for å flytte fanene til en annen side av vinduet",
+  "tabs.top": "Faner øverst",
+  "tabs.left": "Faner til venstre",
+  "tabs.right": "Faner til høyre",
+  "tabs.bottom": "Faner nederst",
   "main.sourceWindow": "Kildevindu",
   "main.refresh": "Oppdater",
   "main.gpu": "Skjermkort",

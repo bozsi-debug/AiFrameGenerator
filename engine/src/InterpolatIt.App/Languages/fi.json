@@ -1,5 +1,13 @@
 {
   "app.title": "AI Video Frame Generation",
+  "tab.rendering": "Renderöinti",
+  "tab.fsr": "FSR",
+  "tab.info": "Tiedot",
+  "tabs.move": "Siirrä välilehdet ikkunan toiselle reunalle pitämällä painettuna",
+  "tabs.top": "Välilehdet ylhäällä",
+  "tabs.left": "Välilehdet vasemmalla",
+  "tabs.right": "Välilehdet oikealla",
+  "tabs.bottom": "Välilehdet alhaalla",
   "main.sourceWindow": "Lähdeikkuna",
   "main.refresh": "Päivitä",
   "main.gpu": "Näytönohjain",

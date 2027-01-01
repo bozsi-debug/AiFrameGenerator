@@ -1,5 +1,13 @@
 {
   "app.title": "AI Video Frame Generation",
+  "tab.rendering": "Randare",
+  "tab.fsr": "FSR",
+  "tab.info": "Informații",
+  "tabs.move": "Țineți apăsat pentru a muta filele pe altă latură a ferestrei",
+  "tabs.top": "File sus",
+  "tabs.left": "File la stânga",
+  "tabs.right": "File la dreapta",
+  "tabs.bottom": "File jos",
   "main.sourceWindow": "Fereastra sursă",
   "main.refresh": "Reîmprospătare",
   "main.gpu": "Placă video",

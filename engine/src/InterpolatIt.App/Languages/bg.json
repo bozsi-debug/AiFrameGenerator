@@ -1,5 +1,13 @@
 {
   "app.title": "AI Video Frame Generation",
+  "tab.rendering": "Рендиране",
+  "tab.fsr": "FSR",
+  "tab.info": "Информация",
+  "tabs.move": "Задръжте, за да преместите разделите от друга страна на прозореца",
+  "tabs.top": "Раздели горе",
+  "tabs.left": "Раздели вляво",
+  "tabs.right": "Раздели вдясно",
+  "tabs.bottom": "Раздели долу",
   "main.sourceWindow": "Изходен прозорец",
   "main.refresh": "Обновяване",
   "main.gpu": "Видеокарта",

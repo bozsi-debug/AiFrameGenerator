@@ -13,7 +13,8 @@ Start
   5. Play a video, choose its window under "Source window" and click "Turn Frame Generation on".
      Ctrl+Alt+I switches it on and off.
 
-The language and the colour theme can be chosen at the bottom of the window.
+The language and the colour theme can be chosen on the "Info" tab. To move the tabs to another side of the window, hold the
+mouse button down on them for a moment and take them there.
 
 "FSR 1 sharpening" (off by default) sharpens the picture on any graphics card. The slider, or Low, Medium and High,
 set how strongly (0-100 %; up to 200 % for more, with halos and noise). It can be changed while the video plays.
