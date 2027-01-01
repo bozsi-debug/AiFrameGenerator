@@ -153,7 +153,7 @@ internal static class RunCommand
                 Console.WriteLine($"record: stopped, {Describe(session.StopRecording())}");
             Console.WriteLine($"summary: presented {s.Presented.Total}, arrived {s.Arrived.Total}, accepted {s.Accepted.Total}, generated {s.Generated.Total}, " +
                               $"late {s.LatePresents}, stale {s.StaleDropped}, misses {s.Misses}, duplicates {s.Duplicates}, off-grid {s.OffGridDropped}, " +
-                              $"cuts {s.SceneCuts}, re-anchors {s.Reanchors}, minor {s.MinorDropped}, overlay repairs {s.OverlayRepairs}{(s.LastOverlayProblem is null ? "" : $" ({s.LastOverlayProblem})")}, lag {s.Lag}");
+                              $"cuts {s.SceneCuts}, re-anchors {s.Reanchors}, handovers {s.Handovers}, minor {s.MinorDropped}, overlay repairs {s.OverlayRepairs}{(s.LastOverlayProblem is null ? "" : $" ({s.LastOverlayProblem})")}, lag {s.Lag}");
             if (session.Enhance)
                 Console.WriteLine(s.Enhancing
                     ? $"clean-up: active at the end, {s.EnhanceMs:F1} ms per real frame at {s.EnhanceWidth}x{s.EnhanceHeight}"

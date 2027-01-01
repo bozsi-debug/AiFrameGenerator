@@ -44,7 +44,9 @@ public class DisplayRateTests
         var run = Follow(fps, displayHz);
         Assert.Equal(PacingKind.Stepped, run.Scheduler.Mode.Kind);
         Assert.Equal(factor, run.Scheduler.Mode.Factor);
-        var steps = run.Plan.Where(frame => frame.Kind == PlannedKind.Interpolated).Select(frame => Math.Round(frame.T * factor, 4)).Distinct();
+        // (Once the cadence is known: the frames on the way from the free plan to the exact one are spread differently.)
+        long locked = run.Frames.Last(frame => frame.Stamp.Discontinuity).Id;
+        var steps = run.Plan.Where(frame => frame.Kind == PlannedKind.Interpolated && frame.FrameB > locked).Select(frame => Math.Round(frame.T * factor, 4)).Distinct();
         Assert.All(steps, k => Assert.Equal(Math.Round(k), k));
     }
 

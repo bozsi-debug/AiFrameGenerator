@@ -22,6 +22,11 @@ public sealed partial class InterpolationSession
     /// restarts of the timeline (and, the first time, preparing a second network).</summary>
     private const int FramesBeforeFreeMode = 24;
 
+    /// <summary>Preparing the other network holds the picture for up to a second. After the first seconds of a session
+    /// (<see cref="SettlingTime"/>) that is only done for a pacing that lasts this long: a film that loses its cadence
+    /// for a moment finds it again sooner.</summary>
+    private const double PacingLasts = 4, SettlingTime = 5;
+
     /// <summary>A frame that reaches the pipeline this long after it was on the glass was waiting behind a stall.
     /// (Normally a frame arrives about one refresh before its own timestamp, or a few tens of milliseconds
     /// after it while the previous frame's interpolations are still being made.)</summary>
@@ -86,6 +91,7 @@ public sealed partial class InterpolationSession
         var plan = new List<PlannedFrame>(16);
         var sessions = new Dictionary<string, IFlowEstimator>();      // per model, for the current inference size
         IFlowEstimator? flow = null;
+        double flowSince = 0, otherModelSince = double.NaN;
         using TensorRtSupply? tensorRt = CreateTensorRt();
         NativeBuffer? tensor = null;
 
@@ -507,6 +513,7 @@ public sealed partial class InterpolationSession
                             Trace($"cadence known ({(locked ? $"locked at {1 / period:F2} fps" : "free")}): preparing {model.Id}");
                             flow = SessionFor(model, inferenceWidth, inferenceHeight);      // seconds, the first time
                             flow.SubmitFrame(tensor.Pointer);
+                            flowSince = Qpc.Now;
                             stats.Model = model.Id;
                             lock (ctx.Timing) ctx.Scheduler.Epsilon = EpsilonFor(model);
                             // That was a stall. A locked source re-locks within a few frames and must not be
@@ -606,9 +613,10 @@ public sealed partial class InterpolationSession
                         double refreshPeriod;
                         lock (ctx.Timing)
                         {
-                            long before = ctx.Scheduler.ReanchorCount;
+                            long before = ctx.Scheduler.ReanchorCount, handed = ctx.Scheduler.HandoverCount;
                             ctx.Scheduler.OnSourceFrame(id, stamp, cut, now, generation, estimator.MedianInterval, plan);
                             if (ctx.Scheduler.ReanchorCount != before) stats.CountReanchor();
+                            if (ctx.Scheduler.HandoverCount != handed) stats.CountHandover();
                             mode = ctx.Scheduler.Mode;
                             refreshPeriod = ctx.Clock.Period;
                             stats.DelayMs = ctx.Scheduler.Delay * 1000;
@@ -623,19 +631,22 @@ public sealed partial class InterpolationSession
 
                         // ---- the model that suits this pacing ---------------------------------------------------
                         ModelInfo wanted = mode.Kind == PacingKind.Continuous ? anyTimestep : chosen;
-                        if (wanted != model)
+                        // What is planned between the previous frame and this one is made by the network that has seen both.
+                        ModelInfo pairModel = model;
+                        IFlowEstimator pairFlow = flow;
+                        bool prepared = sessions.ContainsKey(wanted.Id);
+                        if (wanted == model) otherModelSince = double.NaN;
+                        else if (double.IsNaN(otherModelSince)) otherModelSince = now;
+                        if (wanted != model && (prepared || now - otherModelSince >= PacingLasts || now - flowSince < SettlingTime))
                         {
-                            // The scheduler has just re-anchored for the new pacing, so nothing between the
-                            // previous frame and this one is interpolated: this frame is simply the first of
-                            // the other network's next pair.
-                            bool ready = sessions.ContainsKey(wanted.Id);
-                            Trace($"pacing {stats.Pacing}: switching from {model.Id} to {wanted.Id}{(ready ? "" : " (to be prepared)")}");
+                            // For the other network this frame is the first of its next pair.
+                            Trace($"pacing {stats.Pacing}: switching from {model.Id} to {wanted.Id}{(prepared ? "" : " (to be prepared)")}");
                             model = wanted;
                             flow = SessionFor(model, inferenceWidth, inferenceHeight);
                             flow.SubmitFrame(tensor.Pointer);
                             stats.Model = model.Id;
                             lock (ctx.Timing) ctx.Scheduler.Epsilon = EpsilonFor(model);
-                            if (!ready)
+                            if (!prepared)
                             {
                                 // Building it took seconds: what was planned is history. Start over.
                                 discardBefore = Qpc.Now;
@@ -735,11 +746,11 @@ public sealed partial class InterpolationSession
                             Enhance(a);
                             Enhance(b);
                             double t0 = Qpc.Now;
-                            flow.Run(Math.Clamp(p.T, (float)model.MinTimestep, 1f - (float)model.MinTimestep));
+                            pairFlow.Run(Math.Clamp(p.T, (float)pairModel.MinTimestep, 1f - (float)pairModel.MinTimestep));
                             if (Options.ExtraInferenceMs > 0)
                                 for (double until = t0 + Options.ExtraInferenceMs / 1000; Qpc.Now < until;) Thread.Sleep(1);
                             double t1 = Qpc.Now;
-                            synthesizer.UploadField(flow.Flow, flow.MaskLogit);
+                            synthesizer.UploadField(pairFlow.Flow, pairFlow.MaskLogit);
                             GpuFrame target = store.NextGenerated(b.Hdr);
                             synthesizer.Render(a.View, b.View, w, h, w, h, target.Target);
                             ctx.Gpu.WaitForGpu();                   // the frame really exists before it is queued
@@ -758,7 +769,7 @@ public sealed partial class InterpolationSession
                                     Png.WriteBgra(name + "-b-as-captured.png", ctx.Gpu.ReadBack(untouched!.Texture, w, h), w, h, w * 4);
                                 unsafe
                                 {
-                                    var flowValues = new ReadOnlySpan<ushort>((void*)flow.Flow, 4 * flow.Width * flow.Height);
+                                    var flowValues = new ReadOnlySpan<ushort>((void*)pairFlow.Flow, 4 * pairFlow.Width * pairFlow.Height);
                                     float largest = 0;
                                     foreach (ushort bits in flowValues) largest = MathF.Max(largest, MathF.Abs((float)BitConverter.UInt16BitsToHalf(bits)));
                                     Console.Error.WriteLine($"dump {dumped}: pair {p.FrameA}/{p.FrameB} t={p.T:F2} largest flow {largest:F1} px, texture a {a.Texture.NativePointer:X} b {b.Texture.NativePointer:X} -> {name}-*.png");

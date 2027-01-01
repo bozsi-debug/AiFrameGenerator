@@ -52,7 +52,7 @@ public sealed class EngineStats
     internal RateMeter Displayed { get; } = new();      // distinct display refreshes confirmed by DXGI
     public RateMeter Generated { get; } = new();        // interpolated frames rendered
 
-    private long _duplicates, _offGrid, _minor, _late, _misses, _stale, _cuts, _reanchors;
+    private long _duplicates, _offGrid, _minor, _late, _misses, _stale, _cuts, _reanchors, _handovers;
     public long Duplicates => Interlocked.Read(ref _duplicates);
     public long OffGridDropped => Interlocked.Read(ref _offGrid);
 
@@ -77,6 +77,9 @@ public sealed class EngineStats
     public long StaleDropped => Interlocked.Read(ref _stale);
     public long SceneCuts => Interlocked.Read(ref _cuts);
     public long Reanchors => Interlocked.Read(ref _reanchors);
+
+    /// <summary>Changes of the cadence that the output went through without a break.</summary>
+    public long Handovers => Interlocked.Read(ref _handovers);
     internal void CountDuplicate() => Interlocked.Increment(ref _duplicates);
     internal void CountOffGrid() => Interlocked.Increment(ref _offGrid);
     internal void CountLate() => Interlocked.Increment(ref _late);
@@ -84,6 +87,7 @@ public sealed class EngineStats
     internal void CountStale(int n) => Interlocked.Add(ref _stale, n);
     internal void CountCut() => Interlocked.Increment(ref _cuts);
     internal void CountReanchor() => Interlocked.Increment(ref _reanchors);
+    internal void CountHandover() => Interlocked.Increment(ref _handovers);
 
     /// <summary>Effective output rate the engine is aiming for; 0 when idle.</summary>
     public double TargetFps { get; internal set; }
@@ -236,7 +240,7 @@ public sealed class EngineStats
         return string.Create(invariant,
             $"{Width}x{Height} | per s: arrived {Arrived.Rate():F0} accepted {Accepted.Rate():F0} generated {Generated.Rate():F0} presented {Presented.Rate():F0} shown {ActualFps:F0} | " +
             $"dropped: dup {Duplicates} off-grid {OffGridDropped} minor {MinorDropped} | late {LatePresents} stale {StaleDropped} miss {Misses} | " +
-            $"cuts {SceneCuts} anchors {Reanchors} lock-failures {LockFailures} overlay-repairs {OverlayRepairs}{(LastOverlayProblem is null ? "" : $" ({LastOverlayProblem})")} | change {StrongChange:P0} | " +
+            $"cuts {SceneCuts} anchors {Reanchors} handovers {Handovers} lock-failures {LockFailures} overlay-repairs {OverlayRepairs}{(LastOverlayProblem is null ? "" : $" ({LastOverlayProblem})")} | change {StrongChange:P0} | " +
             $"{Model} {(CadenceLocked ? "locked" : "free")} | clock {DisplayClock.Source}{(double.IsFinite(DisplayLimit) ? $" | on a {DisplayHz} Hz display" : "")}" +
             $"{hdr}{(TargetNote is string note ? " | " + note : "")}" +
             $"{cleanUp}{upscale}{fsr}{(CropStatus is string crop ? " | " + crop : "")}");
